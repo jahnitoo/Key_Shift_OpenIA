@@ -1,4 +1,4 @@
-# KeyShift v0.2.0 · Conception et validation
+# KeyShift v0.3.0 · Conception et validation
 
 ## Étude des dépôts
 
@@ -19,8 +19,18 @@ Le code commun est intégré localement. Aucune application sœur n’est requis
 - **React 18 et TypeScript strict** avec Vite 7, Vitest 5 et Playwright. Les versions sont figées dans le manifeste et le verrou npm. Les outils de compilation et de test ont été actualisés après les alertes npm sur la chaîne historique Vite 5/Vitest 2.
 - **Interface** en français, au vouvoiement. Fond bleu nuit `#131820`, affichage creusé `#0b0f15`, mesure cyan `#46d2ff`, transposition ambre `#ffb03b`, rayons de 10 px et commandes principales de 44 px au minimum. Space Grotesk et JetBrains Mono sont hébergées avec l’application. Les versions mobiles affichent les informations de build dans Réglages.
 - **Interactions** sur un écran principal. Les dialogues suivent le bouton de retour du téléphone. Le curseur demande un mouvement horizontal de la pastille. Les flèches gauche et droite du clavier suivent le sens visuel. Le signe est inversé uniquement pour cette commande, jamais pour le seuil du micro.
-- **Données** dans `localStorage`, sous `keyshift-openia.library.v1` et `keyshift-openia.prefs.v1`. Les sites d’un même compte GitHub Pages partagent leur origine. Ce préfixe évite d’écraser la bibliothèque du projet frère. Les nouvelles entrées sont limitées aux suffixes vide, `m` et `5`. Les anciens accords restent lisibles et transposables avec leur suffixe et leur basse. Le brouillon et les versions nommées contiennent leurs propres accords d’origine et un décalage entier. Les notes transposées sont calculées à l’affichage. Les noms utilisent une graphie fixe pour chaque classe de hauteur, sans déduction de tonalité.
+- **Données** dans `localStorage`, sous `keyshift-openia.library.v2` et `keyshift-openia.prefs.v1`. Les sites d’un même compte GitHub Pages partagent leur origine. Ce préfixe évite d’écraser la bibliothèque du projet frère. Les nouvelles entrées sont limitées aux suffixes vide, `m` et `5`. Les anciens accords restent lisibles et transposables avec leur suffixe et leur basse. Le brouillon et les versions nommées contiennent leurs propres accords d’origine et un décalage entier. Les notes transposées sont calculées à l’affichage. Les noms utilisent une graphie fixe pour chaque classe de hauteur, sans déduction de tonalité.
 - **Livraison** par GitHub Actions et Pages, avec chemins relatifs et fichiers séparés pour les deux fils de traitement audio. La date de compilation est affichée en heure de Paris.
+
+## Sessions et vue complète
+
+Chaque brouillon et sauvegarde conserve une liste ordonnée de sections nommées, la position de la section active et un décalage commun. Le changement de section restaure la grille correspondante et ne marque pas le contenu comme modifié. En l’absence de données v2, la lecture reprend le brouillon et les anciennes entrées de `keyshift-openia.library.v1` dans des sessions à une section. Cette ancienne clé reste intacte.
+
+La grille replie les paires original et transposition sur plusieurs rangées. La vue complète mesure l’espace disponible après ouverture et rotation. Elle ajuste la police et le nombre de colonnes en privilégiant les groupes de quatre. Plus il y a d’accords, plus la taille du texte diminue. Le mode section seule permet d’agrandir la partie jouée.
+
+La sélection utilise la position des accords dans chaque section pour distinguer les répétitions. La copie de texte suit l’ordre du morceau et la tonalité choisie. En cas de refus du presse-papiers, le texte reste sélectionnable. La duplication interne reprend les accords d’origine pour éviter une double transposition. Le bouton Vider ne cible que la section active et demande confirmation.
+
+Le parcours Playwright vérifie la reprise des données v1, les ajouts, le renommage, la sauvegarde, la suppression d’une section, la confirmation du vidage, la copie via le presse-papiers et le repli manuel. Il contrôle aussi l’affichage simultané de 96 accords dans une section et de 99 accords sur trois sections en portrait et paysage.
 
 ## Du micro à la proposition
 
@@ -31,7 +41,7 @@ Le code commun est intégré localement. Aucune application sœur n’est requis
 5. Une dernière trame couvre la fin du geste. Cela permet d’entendre une corde aiguë jouée tard. Un pic doit dépasser le seuil d’écoute diminué de 4 dB sur au moins deux trames et un tiers des trames disponibles.
 6. Entre 70 et 2 100 Hz, l’analyse regroupe les pics par note et par octave, puis atténue les partiels attribuables à une corde plus grave. Elle repère les fréquences produites par la saturation d’une quinte, notamment à 2,5 fois la fondamentale, très près de la tierce majeure. Une seule série harmonique ou un bruit bref ne suffit pas pour valider un accord.
 7. Le moteur combine les niveaux des douze classes de hauteur dans le temps. Il classe les fondamentales en privilégiant la quinte et recherche une tierce majeure ou mineure distincte. La tierce doit persister sur un tiers des trames ou ressortir clairement dans les deux dernières avec la fondamentale et la quinte. En son absence, seule une quinte suffisamment nette autorise un power chord. Si la fondamentale et une autre note ne coïncident pas sur au moins 40 % des trames, l’application invite à rejouer.
-8. L’indice de confiance combine la part du spectre expliquée, la stabilité et l’écart entre les deux meilleures fondamentales. Il diminue pour une tierce incertaine ou un signal court. Il ne représente pas une probabilité. Les deux autres boutons changent le type sur la même fondamentale. Seule la validation de l’utilisateur ajoute un accord.
+8. L’indice de confiance combine la part du spectre expliquée, la stabilité et l’écart entre les deux meilleures fondamentales. Il diminue pour une tierce incertaine ou un signal court. Il ne représente pas une probabilité. Les deux autres boutons changent le type sur la même fondamentale. La commande du micro reste distincte de la validation, même après reconnaissance. Arrêter et relancer l’écoute conserve la proposition. Valider ajoute l’accord sans changer l’état du micro.
 
 ## Mesure sur accords joués en entier
 

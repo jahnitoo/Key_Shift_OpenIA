@@ -4,6 +4,7 @@ import { Capture } from "./components/Capture";
 import { ChordPicker } from "./components/ChordPicker";
 import { Icon } from "./components/Icons";
 import { Progression, signed } from "./components/Progression";
+import { CopySelection, Overview, SectionForm } from "./components/SessionTools";
 import { Settings } from "./components/Settings";
 import {
   blank,
@@ -11,16 +12,30 @@ import {
   hasEdits,
   loadLibrary,
   saveLibrary,
-  saveProgression,
+  saveSession,
+  snapshot,
+  updateSection,
   type Draft,
   type Library,
 } from "./lib/library";
 import { loadPrefs, savePrefs } from "./lib/prefs";
-import { chordName, moveChord, type Chord } from "./theory/chords";
+import { moveChord, type Chord } from "./theory/chords";
 
-type View = { kind: "library" | "settings" | "save" } | { kind: "picker"; initial?: Chord; index?: number };
+type View =
+  | { kind: "library" | "settings" | "save" | "new-section" | "section" | "copy" | "overview" }
+  | { kind: "picker"; initial?: Chord; index?: number };
 
-function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+function Sheet({
+  title,
+  close,
+  children,
+  expanded,
+}: {
+  expanded?: boolean;
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -30,6 +45,7 @@ function Sheet({ title, close, children }: { title: string; close: () => void; c
   return (
     <dialog
       ref={ref}
+      className={expanded ? "expanded" : undefined}
       aria-labelledby="sheet-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -60,7 +76,8 @@ export function App() {
   const [name, setName] = useState("");
   const mic = useMicrophone(prefs);
   const { draft, saved } = library;
-  const { chords } = draft;
+  const section = draft.sections[draft.active];
+  const { chords } = section;
   const dirty = hasEdits(library);
 
   useEffect(() => {
@@ -84,26 +101,28 @@ export function App() {
     setStorageError(!saveLibrary(next));
   }
   const edit = (patch: Partial<Draft>) => store({ ...library, draft: { ...draft, ...patch } });
+  function setChords(next: Chord[]) {
+    edit(updateSection(draft, { chords: next }));
+  }
+  function apply(next: Draft) {
+    edit(next);
+    close();
+  }
   function load(next: Draft) {
-    if (
-      dirty &&
-      !window.confirm("Remplacer la progression en cours ? Vos modifications non enregistrées seront perdues.")
-    )
+    if (dirty && !window.confirm("Remplacer la session en cours ? Vos modifications non enregistrées seront perdues."))
       return;
     mic.stop();
     mic.clear();
-    store({ saved, draft: { ...next } });
+    store({ saved, draft: snapshot(next) });
     if (view) close();
   }
   function add(c: Chord) {
-    edit({ chords: [...chords, c] });
+    setChords([...chords, c]);
     mic.clear();
   }
   function save(copy: boolean) {
     if (!name.trim()) return;
-    store(saveProgression(library, name, copy));
-    mic.stop();
-    mic.clear();
+    store(saveSession(library, name, copy));
     close();
   }
 
@@ -122,9 +141,9 @@ export function App() {
           <br />
           {__BUILD_DATE__}
         </small>
-        <button className="pill library-btn" aria-label="Mes progressions" onClick={() => open({ kind: "library" })}>
+        <button className="pill library-btn" aria-label="Mes sessions" onClick={() => open({ kind: "library" })}>
           <Icon name="folder" />
-          <span>Mes progressions</span>
+          <span>Mes sessions</span>
         </button>
         <button className="round" aria-label="Réglages" title="Réglages" onClick={() => open({ kind: "settings" })}>
           <Icon name="settings" size={23} />
@@ -143,12 +162,39 @@ export function App() {
         onEdit={(index) => open({ kind: "picker", initial: chords[index], index })}
         onShift={(shift) => edit({ shift: clampShift(shift) })}
         onAdd={() => open({ kind: "picker" })}
+        onSwitch={(active) => {
+          if (active !== draft.active) edit({ active });
+        }}
+        onSection={(create) => open({ kind: create ? "new-section" : "section" })}
+        onCopy={() => open({ kind: "copy" })}
+        onOverview={() => open({ kind: "overview" })}
+        onClear={() => {
+          if (!window.confirm("Vider « " + section.name + " » ? Tous les accords de cette section seront retirés."))
+            return;
+          setChords([]);
+          mic.clear();
+        }}
         onSave={() => {
-          setName(draft.name || "Progression " + (saved.length + 1));
+          setName(draft.name || "Session " + (saved.length + 1));
           open({ kind: "save" });
         }}
       />
 
+      {(view?.kind === "section" || view?.kind === "new-section") && (
+        <Sheet title={view.kind === "section" ? "Modifier la section" : "Nouvelle section"} close={close}>
+          <SectionForm draft={draft} saved={saved} onApply={apply} creating={view.kind === "new-section"} />
+        </Sheet>
+      )}
+      {view?.kind === "copy" && (
+        <Sheet title="Copier des accords" close={close}>
+          <CopySelection draft={draft} onApply={apply} />
+        </Sheet>
+      )}
+      {view?.kind === "overview" && (
+        <Sheet expanded title={draft.name || "Vue complète"} close={close}>
+          <Overview draft={draft} />
+        </Sheet>
+      )}
       {view?.kind === "picker" && (
         <Sheet
           title={view.index === undefined ? "Ajouter un accord" : "Modifier l’accord " + (view.index + 1)}
@@ -162,17 +208,17 @@ export function App() {
               const index = view.index;
               if (index === undefined) add(c);
               else
-                edit({
-                  chords: moveChord(
+                setChords(
+                  moveChord(
                     chords.map((item, i) => (i === index ? c : item)),
                     index,
                     position,
                   ),
-                });
+                );
               close();
             }}
             onDelete={() => {
-              edit({ chords: chords.filter((_, i) => i !== view.index) });
+              setChords(chords.filter((_, i) => i !== view.index));
               close();
             }}
           />
@@ -180,7 +226,7 @@ export function App() {
       )}
 
       {view?.kind === "save" && (
-        <Sheet title="Enregistrer la progression" close={close}>
+        <Sheet title="Enregistrer la session" close={close}>
           <form
             className="save-form"
             onSubmit={(e) => {
@@ -189,7 +235,7 @@ export function App() {
             }}
           >
             <label>
-              Nom de la progression
+              Nom de la session
               <input
                 value={name}
                 onFocus={(e) => e.currentTarget.select()}
@@ -198,7 +244,7 @@ export function App() {
                 required
               />
             </label>
-            <p>Les accords d’origine et le décalage sont conservés séparément dans ce navigateur.</p>
+            <p>Toutes les sections et leur décalage commun seront enregistrés sur cet appareil.</p>
             <button className="primary full" disabled={!name.trim()}>
               <Icon name="save" />
               {draft.id ? "Mettre à jour" : "Enregistrer"}
@@ -213,18 +259,18 @@ export function App() {
       )}
 
       {view?.kind === "library" && (
-        <Sheet title="Mes progressions" close={close}>
+        <Sheet title="Mes sessions" close={close}>
           <div className="library">
             <button className="primary full" onClick={() => load(blank())}>
               <Icon name="plus" />
-              Nouvelle progression
+              Nouvelle session
             </button>
-            {!saved.length && <p>Vous n’avez pas encore enregistré de progression sur cet appareil.</p>}
+            {!saved.length && <p>Vous n’avez pas encore enregistré de session sur cet appareil.</p>}
             {saved.map((p) => (
               <div key={p.id} className="lib-item">
                 <button className="lib-entry" onClick={() => load(p)}>
                   <strong>{p.name}</strong>
-                  <span>{p.chords.map(chordName).join(" · ")}</span>
+                  <span>{p.sections.map((s) => s.name + " (" + s.chords.length + ")").join(" · ")}</span>
                 </button>
                 <span className="lib-shift">{signed(p.shift)}</span>
                 <button

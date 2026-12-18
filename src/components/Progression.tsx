@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef, useState } from "react";
 import { LIMIT, type Draft } from "../lib/library";
 import { chordName, transpose } from "../theory/chords";
 import { Icon } from "./Icons";
@@ -14,83 +13,112 @@ interface Props {
   onSave: () => void;
   onAdd: () => void;
   dirty: boolean;
+  onSwitch: (index: number) => void;
+  onSection: (create: boolean) => void;
+  onCopy: () => void;
+  onClear: () => void;
+  onOverview: () => void;
 }
 
-export function Progression({ draft, onEdit, onShift, onSave, onAdd, dirty }: Props) {
-  const { name, chords, shift } = draft;
+export function Progression({
+  draft,
+  onEdit,
+  onShift,
+  onSave,
+  onAdd,
+  dirty,
+  onSwitch,
+  onSection,
+  onCopy,
+  onClear,
+  onOverview,
+}: Props) {
+  const { name, sections, active, shift } = draft;
+  const { chords } = sections[active];
   const count = chords.length;
-  const strip = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState(false);
-  useLayoutEffect(() => {
-    const row = strip.current!;
-    const check = () => setOverflow(row.scrollWidth > row.clientWidth + 1);
-    check();
-    const observer = new ResizeObserver(check);
-    observer.observe(row);
-    return () => observer.disconnect();
-  }, [chords, shift]);
-  const oldCount = useRef(count);
-  useLayoutEffect(() => {
-    const row = strip.current;
-    if (row) row.scrollLeft = 0;
-  }, [draft.id]);
-  useLayoutEffect(() => {
-    const row = strip.current;
-    if (row && count > oldCount.current) row.scrollLeft = row.scrollWidth;
-    oldCount.current = count;
-  }, [count]);
-
+  const hasChords = sections.some((s) => s.chords.length);
   return (
     <>
       <section className="progression panel" aria-label="Progression">
         <div className="section-head">
-          <h2 title={name || undefined}>{name || "Progression"}</h2>
-          <span className="count" aria-label={count + " accords"}>
-            {count}
-          </span>
-          <button className="text-button save" onClick={onSave} disabled={!count}>
+          <h2 title={name || undefined}>{name || "Ma session"}</h2>
+          <button className="text-button save" onClick={onSave} disabled={!dirty && !draft.id}>
             <Icon name="save" size={18} />
             {dirty || !draft.id ? "Enregistrer" : "Enregistrée"}
           </button>
-          <button className="round" onClick={onAdd} aria-label="Ajouter un accord" title="Ajouter un accord">
-            <Icon name="plus" />
+        </div>
+        <div className="tabs" role="group" aria-label="Sections de la session">
+          {sections.map((s, i) => (
+            <div className={"section-tab" + (i === active ? " current" : "")} key={i}>
+              <button aria-pressed={i === active} onClick={() => onSwitch(i)} title={s.name}>
+                <span>{s.name}</span>
+              </button>
+              {i === active && (
+                <button
+                  className="rename"
+                  aria-label={"Renommer " + s.name}
+                  title="Modifier la section"
+                  onClick={() => onSection(false)}
+                >
+                  <Icon name="edit" size={16} />
+                </button>
+              )}
+            </div>
+          ))}
+          <button
+            className="new-section"
+            onClick={() => onSection(true)}
+            aria-label="Ajouter une section"
+            title="Ajouter une section"
+          >
+            <Icon name="plus" size={16} />
+            <span>Section</span>
           </button>
         </div>
-        <div className="comparison well">
-          <div className="row-headings">
-            <span>Original</span>
-            <span>Transposé</span>
-          </div>
-          <div className="columns" ref={strip}>
-            {chords.map((c, i) => {
-              const original = chordName(c);
-              const moved = chordName(transpose(c, shift));
-              return (
-                <button
-                  className="pair"
-                  key={i}
-                  onClick={() => onEdit(i)}
-                  aria-label={`Accord ${i + 1}, ${original} vers ${moved}. Modifier`}
-                >
-                  <span data-testid="original">{original}</span>
-                  <span data-testid="transposed">{moved}</span>
-                </button>
-              );
-            })}
-            {Array.from({ length: Math.max(0, 4 - count) }, (_, i) => (
-              <div key={"slot" + i} className="pair empty" aria-hidden="true">
-                <span>–</span>
-                <span>–</span>
-              </div>
-            ))}
-          </div>
+        <div className="legend">
+          <span>Original</span>
+          <span>Transposé</span>
+          <button className="text-button" disabled={!hasChords} onClick={onOverview}>
+            <Icon name="expand" size={16} />
+            Vue complète
+          </button>
         </div>
-        <div className="hint">
-          {overflow
-            ? "Balayez pour défiler. Touchez pour modifier."
-            : count
-              ? "Touchez un accord pour le modifier."
-              : "Les accords validés apparaîtront ici."}
+        <div className={"comparison well" + (count > 4 ? " dense" : "")}>
+          {chords.map((c, i) => {
+            const original = chordName(c);
+            const moved = chordName(transpose(c, shift));
+            return (
+              <button
+                className="pair"
+                key={i}
+                onClick={() => onEdit(i)}
+                aria-label={`Accord ${i + 1}, ${original} vers ${moved}. Modifier`}
+              >
+                <span data-testid="original">{original}</span>
+                <span data-testid="transposed">{moved}</span>
+              </button>
+            );
+          })}
+          {Array.from({ length: Math.max(0, 4 - count) }, (_, i) => (
+            <div key={"slot" + i} className="pair empty" aria-hidden="true">
+              <span>–</span>
+              <span>–</span>
+            </div>
+          ))}
+        </div>
+        <div className="section-actions">
+          <button className="text-button" onClick={onCopy} disabled={!hasChords}>
+            <Icon name="copy" size={17} />
+            Copier
+          </button>
+          <button className="text-button danger" disabled={!count} onClick={onClear}>
+            <Icon name="remove" size={17} />
+            Vider
+          </button>
+          <button className="text-button" onClick={onAdd} aria-label="Ajouter un accord">
+            <Icon name="plus" size={18} />
+            Accord
+          </button>
         </div>
       </section>
       <section className="transpose panel" aria-label="Transposition">

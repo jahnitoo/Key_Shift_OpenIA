@@ -87,6 +87,9 @@ async function run() {
     await shift(0);
     const panel = page.locator(".progression");
     const y = (await panel.boundingBox()).y;
+    assert(await button("Valider").isDisabled());
+    const micPos = await button("Activer le micro").boundingBox();
+    const validationPos = await button("Valider").boundingBox();
     await tap("Activer le micro");
     await page.getByText("Micro actif").waitFor();
     assert.deepEqual(await page.evaluate(() => window.__requested), {
@@ -105,7 +108,16 @@ async function run() {
     await page.waitForTimeout(1250);
     assert.equal(await proposal.innerText(), "C");
     await rows([]);
+    assert.equal((await button("Couper le micro").boundingBox()).y, micPos.y);
+    assert.deepEqual(await button("Valider C").boundingBox(), validationPos);
+    await tap("Couper le micro");
+    await rows([]);
+    assert.equal(await proposal.innerText(), "C");
+    await tap("Activer le micro");
+    await page.getByText("Micro actif").waitFor();
+    assert.equal(await proposal.innerText(), "C");
     await tap("Valider C");
+    assert.equal(await page.evaluate(() => window.__track.readyState), "live");
     for (const n of ["Am", "F", "G"]) {
       await play(n);
       await tap("Valider " + n);
@@ -127,24 +139,30 @@ async function run() {
     await tap("Corriger");
     await tap("Fermer");
     await rows(original);
-    await tap("Rejouer");
-    await page.locator(".transport .active").tap();
+    await tap("Couper le micro");
+    await rows(original);
+    await tap("Valider E5");
+    await rows([...original, "E5"]);
     assert.equal(await page.evaluate(() => window.__track.readyState), "ended");
+    assert(await button("Activer le micro").isVisible());
+    await tap(/^Accord 5,/);
+    await tap("Supprimer");
+    await rows(original);
     await tap("Un demi-ton plus grave");
     await tap("Un demi-ton plus grave");
     await shift(-2);
     await rows(original, moved);
     await shot("comparaison");
     await tap("Enregistrer");
-    await page.getByLabel("Nom de la progression").fill("Refrain");
+    await page.getByLabel("Nom de la session").fill("Refrain");
     await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).tap();
     await page.reload();
-    await button("Mes progressions").waitFor();
+    await button("Mes sessions").waitFor();
     await rows(original, moved);
-    await tap("Mes progressions");
-    await tap("Nouvelle progression");
+    await tap("Mes sessions");
+    await tap("Nouvelle session");
     await rows([]);
-    await tap("Mes progressions");
+    await tap("Mes sessions");
     await tap(/^Refrain/);
     await rows(original, moved);
     console.log("Validation, gel, comparaison, enregistrement et rechargement OK");
@@ -197,12 +215,12 @@ async function run() {
     await tap("Un demi-ton plus grave");
     assert.equal(await page.getByTestId("transposed").last().innerText(), "C#m");
     await tap("Enregistrer");
-    await page.getByLabel("Nom de la progression").fill("Pont");
+    await page.getByLabel("Nom de la session").fill("Pont");
     await tap("Enregistrer une copie");
-    await tap("Mes progressions");
+    await tap("Mes sessions");
     await tap(/^Refrain/);
     await rows(original, moved);
-    await tap("Mes progressions");
+    await tap("Mes sessions");
     await tap("Supprimer Pont");
     assert.equal(await button(/^Pont/).count(), 0);
     await page.goBack();
@@ -217,7 +235,7 @@ async function run() {
     await tap("Saisie manuelle");
     await tap("Valider C");
     await page.reload();
-    await button("Mes progressions").waitFor();
+    await button("Mes sessions").waitFor();
     await rows([...original, "C"], [...moved, "Bb"]);
     await tap("Réglages");
     await tap("Un demi-ton plus bas");
@@ -233,7 +251,7 @@ async function run() {
     await tap("Power (5)");
     await tap("Valider G5");
     await rows([...original, "C", "G5"], [...moved, "Bb", "F5"]);
-    await page.locator(".transport .active").tap();
+    await tap("Couper le micro");
     console.log("Refus micro, saisie de secours, brouillon, accordage Eb et correction OK");
 
     for (const [width, height] of [

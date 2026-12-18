@@ -43,7 +43,8 @@ export function useMicrophone(prefs: Prefs) {
 
   async function start() {
     stop();
-    clear();
+    // L’interrupteur du micro ne doit ni ajouter ni effacer la proposition.
+    if (!locked.current) clear();
     const session = new Engine();
     engine.current = session;
     const active = () => engine.current === session;
