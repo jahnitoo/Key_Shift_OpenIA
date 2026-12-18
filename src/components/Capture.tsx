@@ -45,7 +45,7 @@ function Choices({ proposal, mic, onManual, onAdd }: CaptureProps & { proposal: 
         <strong className={name.length > 6 ? "long" : ""} data-testid="proposal">
           {name}
         </strong>
-        <span>{selected ? "Autre interprétation" : "Confiance " + proposal.confidence + "/100"}</span>
+        <span>{selected ? "Type modifié" : "Confiance " + proposal.confidence + "/100"}</span>
       </div>
       <div className="choices">
         {proposal.chords.map(
@@ -81,7 +81,7 @@ export function Capture(props: CaptureProps) {
   const level = Math.min(1, Math.max(0, (mic.level + 80) / 80));
   const help = mic.error && MIC_HELP[mic.error.code];
   const message = off
-    ? "Jouez un accord ou saisissez-le à la main."
+    ? "Jouez un accord majeur, mineur ou un power chord."
     : !on
       ? "Autorisez l’accès au micro…"
       : mic.pending

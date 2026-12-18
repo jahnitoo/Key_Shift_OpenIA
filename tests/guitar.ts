@@ -6,17 +6,27 @@ import type { Chord } from "../src/theory/chords";
 
 export const RATE = 22050;
 
-/** WAV PCM 16 bits mono (format écrit par scripts/build-fixtures.mjs). */
+/** WAV PCM 16 bits, mono ou stéréo ramenée en mono pour les prises externes. */
 export function readWav(file: string): Float32Array {
   const b = readFileSync(file);
+  let channels = 0;
   let o = 12;
   while (o < b.length - 8) {
     const id = b.toString("ascii", o, o + 4);
     const size = b.readUInt32LE(o + 4);
-    if (id === "data") {
-      const n = size / 2;
+    if (id === "fmt ") {
+      channels = b.readUInt16LE(o + 10);
+      if ((channels !== 1 && channels !== 2) || b.readUInt16LE(o + 22) !== 16)
+        throw new Error("Format WAV incompatible " + file);
+    }
+    if (id === "data" && channels) {
+      const n = size / (2 * channels);
       const out = new Float32Array(n);
-      for (let i = 0; i < n; i++) out[i] = b.readInt16LE(o + 8 + i * 2) / 32768;
+      for (let i = 0; i < n; i++) {
+        const pos = o + 8 + i * channels * 2;
+        const left = b.readInt16LE(pos);
+        out[i] = channels === 1 ? left / 32768 : (left + b.readInt16LE(pos + 2)) / 65536;
+      }
       return out;
     }
     o += 8 + size + (size & 1);

@@ -50,6 +50,17 @@ describe("bibliothèque locale", () => {
     expect(deserialize(JSON.parse(JSON.stringify(copy)))).toEqual(copy);
     expect(saveProgression(edited, "Nouveau nom").saved).toHaveLength(1);
   });
+  it("ouvre les anciennes progressions sans retirer les extensions ni la basse", () => {
+    const draft = {
+      ...blank(),
+      chords: [
+        { root: 2, quality: "maj9", bass: 9 },
+        { root: 0, quality: "m7" },
+        { root: 2, quality: "5" },
+      ],
+    };
+    expect(deserialize({ draft }).draft.chords.map(chordName)).toEqual(["Dmaj9/A", "Cm7", "D5"]);
+  });
   it("borne le décalage et ignore les entrées invalides", () => {
     const raw = { id: "x", name: "Test", chords, shift: -20 };
     const lib = deserialize({

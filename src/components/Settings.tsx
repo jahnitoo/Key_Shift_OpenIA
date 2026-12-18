@@ -95,8 +95,9 @@ export function Settings({ mic, prefs, change }: Props) {
       <div className="setting">
         <h3>Pour une bonne prise</h3>
         <p>
-          Posez le téléphone près de la guitare. Grattez un seul accord et laissez-le sonner une seconde. Vérifiez la
-          basse et les extensions avant de valider. La confiance indique à quel point les notes correspondent au modèle.
+          Posez le téléphone près de la guitare. Grattez un seul accord et laissez-le sonner une seconde. Sur un Ré
+          ouvert, la corde aiguë distingue D (majeur) de Dm (mineur). Si la tierce ne sonne pas, KeyShift peut proposer
+          D5 (power chord). Vous pouvez changer le type avant de valider.
         </p>
         <p>Pour transposer, faites glisser la pastille vers la gauche pour monter ou vers la droite pour descendre.</p>
       </div>

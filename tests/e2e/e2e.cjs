@@ -10,8 +10,10 @@ const VOICINGS = {
   Am: [45, 52, 57, 60, 64],
   F: [41, 48, 53, 57, 60, 65],
   G: [43, 47, 50, 55, 59, 67],
-  D7: [50, 57, 60, 66],
-  "C/E": [40, 48, 52, 55, 60, 64],
+  D: [50, 57, 62, 66],
+  Dm: [50, 57, 62, 65],
+  D5: [50, 57, 62],
+  E5: [40, 47],
   single: [55],
 };
 function readWav(file) {
@@ -111,9 +113,17 @@ async function run() {
     const original = ["C", "Am", "F", "G"];
     const moved = ["Bb", "Gm", "Eb", "F"];
     await rows(original);
-    await play("D7");
+    await play("D");
+    await tap("Dm");
+    assert.equal(await proposal.innerText(), "Dm");
+    await tap("D5");
+    assert.equal(await proposal.innerText(), "D5");
+    await rows(original);
     await tap("Rejouer");
-    await play("C/E");
+    for (const n of ["Dm", "D5", "E5"]) {
+      await play(n);
+      if (n !== "E5") await tap("Rejouer");
+    }
     await tap("Corriger");
     await tap("Fermer");
     await rows(original);
@@ -172,20 +182,20 @@ async function run() {
 
     await tap(/^Accord 2,/);
     await tap("Déplacer à gauche");
-    await tap("m7");
-    await tap("Appliquer Am7");
-    await rows(["Am7", "C", "F", "G"]);
+    await tap("Power (5)");
+    await tap("Appliquer A5");
+    await rows(["A5", "C", "F", "G"]);
     await tap(/^Accord 4,/);
     await tap("Supprimer");
-    await rows(["Am7", "C", "F"]);
+    await rows(["A5", "C", "F"]);
     await tap("Saisie manuelle");
     await tap("D");
-    await page.getByLabel("Autres types").selectOption("m7b5");
-    await page.getByRole("combobox", { name: "Basse" }).selectOption("6");
-    await tap("Valider Dm7b5/F#");
-    await rows(["Am7", "C", "F", "Dm7b5/F#"]);
+    assert.deepEqual(await page.locator(".quality-grid button").allTextContents(), ["Majeur", "Mineur", "Power (5)"]);
+    await tap("Mineur");
+    await tap("Valider Dm");
+    await rows(["A5", "C", "F", "Dm"]);
     await tap("Un demi-ton plus grave");
-    assert.equal(await page.getByTestId("transposed").last().innerText(), "C#m7b5/F");
+    assert.equal(await page.getByTestId("transposed").last().innerText(), "C#m");
     await tap("Enregistrer");
     await page.getByLabel("Nom de la progression").fill("Pont");
     await tap("Enregistrer une copie");
@@ -220,9 +230,9 @@ async function run() {
     assert.equal(await proposal.innerText(), "C#");
     await tap("Corriger");
     await tap("G");
-    await tap("7");
-    await tap("Valider G7");
-    await rows([...original, "C", "G7"], [...moved, "Bb", "F7"]);
+    await tap("Power (5)");
+    await tap("Valider G5");
+    await rows([...original, "C", "G5"], [...moved, "Bb", "F5"]);
     await page.locator(".transport .active").tap();
     console.log("Refus micro, saisie de secours, brouillon, accordage Eb et correction OK");
 

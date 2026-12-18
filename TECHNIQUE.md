@@ -1,4 +1,4 @@
-# KeyShift v0.1.0 · Conception et validation
+# KeyShift v0.2.0 · Conception et validation
 
 ## Étude des dépôts
 
@@ -19,36 +19,55 @@ Le code commun est intégré localement. Aucune application sœur n’est requis
 - **React 18 et TypeScript strict** avec Vite 7, Vitest 5 et Playwright. Les versions sont figées dans le manifeste et le verrou npm. Les outils de compilation et de test ont été actualisés après les alertes npm sur la chaîne historique Vite 5/Vitest 2.
 - **Interface** en français, au vouvoiement. Fond bleu nuit `#131820`, affichage creusé `#0b0f15`, mesure cyan `#46d2ff`, transposition ambre `#ffb03b`, rayons de 10 px et commandes principales de 44 px au minimum. Space Grotesk et JetBrains Mono sont hébergées avec l’application. Les versions mobiles affichent les informations de build dans Réglages.
 - **Interactions** sur un écran principal. Les dialogues suivent le bouton de retour du téléphone. Le curseur demande un mouvement horizontal de la pastille. Les flèches gauche et droite du clavier suivent le sens visuel. Le signe est inversé uniquement pour cette commande, jamais pour le seuil du micro.
-- **Données** dans `localStorage`, sous `keyshift-openia.library.v1` et `keyshift-openia.prefs.v1`. Les sites d’un même compte GitHub Pages partagent leur origine. Ce préfixe évite d’écraser la bibliothèque du projet frère. Les accords sont décrits par leur fondamentale, un suffixe et une basse éventuelle. Le brouillon et les versions nommées contiennent leurs propres accords d’origine et un décalage entier. Les notes transposées sont calculées à l’affichage. Les noms utilisent une graphie fixe pour chaque classe de hauteur, sans déduction de tonalité.
+- **Données** dans `localStorage`, sous `keyshift-openia.library.v1` et `keyshift-openia.prefs.v1`. Les sites d’un même compte GitHub Pages partagent leur origine. Ce préfixe évite d’écraser la bibliothèque du projet frère. Les nouvelles entrées sont limitées aux suffixes vide, `m` et `5`. Les anciens accords restent lisibles et transposables avec leur suffixe et leur basse. Le brouillon et les versions nommées contiennent leurs propres accords d’origine et un décalage entier. Les notes transposées sont calculées à l’affichage. Les noms utilisent une graphie fixe pour chaque classe de hauteur, sans déduction de tonalité.
 - **Livraison** par GitHub Actions et Pages, avec chemins relatifs et fichiers séparés pour les deux fils de traitement audio. La date de compilation est affichée en heure de Paris.
 
 ## Du micro à la proposition
 
 1. Le geste de l’utilisateur démarre un AudioContext interactif. Les contraintes demandent de désactiver l’annulation d’écho, la réduction du bruit et le gain automatique, y compris si le périphérique demandé est indisponible. Le navigateur peut les ignorer. Réglages indique les valeurs rapportées par la piste. Le maintien de l’écran est demandé pendant la capture si disponible.
 2. Un AudioWorklet transfère des blocs mono de 1 024 échantillons par MessageChannel au Web Worker. La sortie du graphe est muette. Le vumètre est actualisé environ toutes les 50 ms. Les courbes cyan sont une illustration dont l’amplitude réagit au niveau sonore.
-3. Le détecteur suit le niveau RMS par blocs de 10 ms. Une attaque doit franchir le seuil réglable (−45 dBFS par défaut) et dépasser de 6 dB le minimum des 60 ms précédentes. Une période réfractaire de 250 ms évite les déclenchements corde par corde. On laisse passer 80 ms de médiator puis on analyse 720 ms de son. Une nouvelle attaque peut écourter la fenêtre si au moins 400 ms sont disponibles. La fenêtre nominale exige donc environ 0,8 s, auxquelles s’ajoutent les délais du matériel et du calcul.
+3. Le détecteur suit le niveau RMS par blocs de 10 ms. Une attaque doit franchir le seuil réglable (−45 dBFS par défaut) et dépasser de 6 dB le minimum des 60 ms précédentes. Une période réfractaire de 250 ms évite les déclenchements corde par corde. On laisse passer 80 ms de médiator puis on analyse 720 ms de son. Si le son dépasse le maximum initial de plus de 8 dB entre 65 et 480 ms, le détecteur recale le début de la fenêtre. Cela limite les déclenchements sur le bruit de la main. Une nouvelle attaque peut écourter la fenêtre si au moins 400 ms sont disponibles. La fenêtre nominale exige donc environ 0,8 s, auxquelles s’ajoutent les délais du matériel et du calcul.
 4. Le module pur `src/dsp/` applique une fenêtre de Hann d’environ 170 ms avec 50 % de recouvrement, une FFT complétée par des zéros (×4) et une interpolation parabolique des pics en échelle logarithmique. Les trames à plus de 20 dB sous la plus forte sont écartées. La moyenne circulaire des écarts au tempérament corrige le désaccord global fin.
-5. Sur les pics mesurés entre 70 et 2 100 Hz, l’analyse cherche les fondamentales jusqu’à 550 Hz. En remontant le spectre, elle retranche la part que peuvent expliquer les multiples d’une corde plus grave, avec une tolérance de 32 cents. Un troisième partiel renforce une fondamentale faible déjà observée. La réduction à douze classes de hauteur intervient après cette étape.
-6. Les classes de hauteur votent sur plusieurs trames. La basse est retenue par majorité stricte. La similarité cosinus des modèles est corrigée selon les notes manquantes et la basse. Certains doigtés de septième et de neuvième admettent l’omission de la quinte. La reconnaissance exige au moins trois trames, un score de 0,84, une présence simultanée des notes du modèle dans au moins 40 % des trames et une contribution moyenne minimale de chaque note.
-7. L’indice sur 100 combine l’adéquation au modèle (38 %), la stabilité (27 %) et l’écart entre les deux meilleures lectures (35 %). C’est un indicateur heuristique. Même un indice élevé ne garantit pas la justesse de l’accord. Après reconnaissance, la proposition et ses deux alternatives restent figées jusqu’à intervention. Aucun résultat du worker n’écrit dans la progression.
+5. Une dernière trame couvre la fin du geste. Cela permet d’entendre une corde aiguë jouée tard. Un pic doit dépasser le seuil d’écoute diminué de 4 dB sur au moins deux trames et un tiers des trames disponibles.
+6. Entre 70 et 2 100 Hz, l’analyse regroupe les pics par note et par octave, puis atténue les partiels attribuables à une corde plus grave. Elle repère les fréquences produites par la saturation d’une quinte, notamment à 2,5 fois la fondamentale, très près de la tierce majeure. Une seule série harmonique ou un bruit bref ne suffit pas pour valider un accord.
+7. Le moteur combine les niveaux des douze classes de hauteur dans le temps. Il classe les fondamentales en privilégiant la quinte et recherche une tierce majeure ou mineure distincte. La tierce doit persister sur un tiers des trames ou ressortir clairement dans les deux dernières avec la fondamentale et la quinte. En son absence, seule une quinte suffisamment nette autorise un power chord. Si la fondamentale et une autre note ne coïncident pas sur au moins 40 % des trames, l’application invite à rejouer.
+8. L’indice de confiance combine la part du spectre expliquée, la stabilité et l’écart entre les deux meilleures fondamentales. Il diminue pour une tierce incertaine ou un signal court. Il ne représente pas une probabilité. Les deux autres boutons changent le type sur la même fondamentale. Seule la validation de l’utilisateur ajoute un accord.
 
-## Essais reproductibles
+## Mesure sur accords joués en entier
 
-| Vérification | Résultat et portée |
-| --- | --- |
-| Théorie | 28 types × 12 fondamentales × 25 positions, soit 8 400 transpositions avec basse et retour à l’original. Exemple C, Am, F, G à −2 vérifié. |
-| Corpus de référence | 24 accords majeurs et mineurs et 24 autres doigtés dont cinq renversements. 384 premières propositions correctes sur 384 essais. Les huit conditions sont le réglage de base, ±30 cents, −1 demi-ton, bruit à −30 dB sous la crête, grattage à 40 ms par corde, 44,1 et 48 kHz. |
-| Conditions cumulées | Sur les mêmes 48 doigtés, trois séries font varier niveau des cordes, désaccord et vitesse avec bruit et deux réflexions simulées. 134/144 en première position, 144/144 parmi les trois lectures. |
-| Rejets et stabilité | 33 notes isolées, silence, bruit, impulsion courte et quinte seule rejetés. Attaques espacées et rapprochées, jeu sous le seuil et ambiguïté Am7 / C6/A vérifiés. |
-| Navigateur | Playwright sur Chromium avec MediaStream simulé, vrai AudioWorklet et vrai worker. Validation manuelle, gel, correction, ordre, suppression, sauvegarde, copie, rechargement, refus du micro et du stockage, curseur tactile et clavier, navigation arrière. |
-| Affichage | Contrôles de débordement horizontal et d’alignement à 320 × 568, 360 × 740, 390 × 844, 412 × 780, 780 × 412, 768 × 1 024, 1 280 × 768 et 1 366 × 900. Le défilement vertical reste possible sur petit écran. |
+Les prises proviennent du jeu [Isolated Guitar Chords de severyn-k](https://huggingface.co/datasets/severyn-k/isolated-guitar-chords/tree/873968c2499d528e57e9909001d4329917f3d677), sous [licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Le musicien joue sur une Fender FA-15 3/4 acoustique. Chaque série couvre les douze fondamentales en majeur et en mineur.
 
-Les sons sont assemblés à partir de notes de guitare Höfner Club de [Karoryfer Samples](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars), collection « twang », licence CC0 1.0. Les WAV de test sont repris de Key-Shift. Le script `scripts/build-fixtures.mjs` documente leur préparation. Le corpus a servi à ajuster le détecteur. Les mesures de ce tableau ne sont pas un taux de réussite sur de nouvelles guitares.
+On fournit chaque WAV depuis le début à un détecteur neuf, au seuil par défaut de −45 dBFS, avec conversion des pistes stéréo en mono. On compte uniquement **la première proposition affichable** par fichier. Les rejets intermédiaires ne verrouillent pas le micro. Une absence de proposition à la fin du fichier compte comme un échec. Les noms enharmoniques sont normalisés. Le résultat exact exige la bonne fondamentale et le bon type, sans basse ajoutée. La colonne supplémentaire de la v0.1.0 permet de mesurer le gain même en acceptant ces basses.
 
-## Prochaine validation sur instrument
+| Série | Prises | v0.1.0 exacte | v0.1.0 en ignorant la basse | v0.2.0 exacte | Erreurs v0.2.0 | Sans proposition v0.2.0 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Test` complet | 144 | 59 | 108 | 133 | 9 | 2 |
+| `Train` nᵒˢ 3, 5, 9, 15, 17, 22 | 144 | 60 | 106 | 129 | 13 | 2 |
+| `Train` nᵒˢ 4, 6, 8, 12, 13, 14, 18, 21, 23, 24 | 240 | 80 | 161 | 210 | 28 | 2 |
+| **Total** | **528** | **199** | **375** | **472** | **50** | **6** |
 
-1. Sur Chrome Android, puis Safari iOS, autoriser le micro, jouer lentement C, Am, F, G, puis D7, Cmaj7, Dsus4, C/E et D/F#. Vérifier la lisibilité, les permissions et la reprise après un passage en arrière-plan.
-2. Refaire trois prises par accord, guitare acoustique puis électrique en son clair, à deux distances et avec un bruit de pièce. Relever le premier choix, les alternatives et les rejets. Vérifier notamment la basse et les cordes étouffées.
-3. Vérifier l’absence d’ajout involontaire en laissant résonner les cordes, puis la sauvegarde après fermeture complète du navigateur. Tester le maintien de l’écran et les entrées Bluetooth sur le matériel cible.
+Sur les 22 Ré majeurs, 19 sont lus D et 3 sont lus D5. Les 22 Ré mineurs donnent Dm. La v0.1.0 donnait respectivement 6 et 10 noms exacts. Sur toutes les tonalités, 36 des 50 erreurs de la v0.2.0 sont des propositions de power chords. Si la tierce manque dans la fenêtre analysée, une triade devient difficile à distinguer d’une quinte.
 
-Les notes graves filtrées, la distorsion, un jeu très arpégé, un autre instrument ou une extension faible peuvent fausser l’analyse. Les accords qui partagent les mêmes classes de hauteur restent ambigus sans contexte musical. Les priorités d’amélioration sont une évaluation indépendante sur des prises complètes et un meilleur étalonnage de la confiance et du seuil de bruit sur téléphone.
+La mise au point a commencé sur 216 autres prises du dossier `Train`. Avant examen de chaque série, les versions intermédiaires obtenaient respectivement 129/144, 128/144 et 207/240. Les essais ont conduit à mieux traiter les cordes tardives, les graves filtrés et les attaques bruyantes. Le tableau indique les résultats après ces corrections, sur les mêmes fichiers. Ces chiffres servent de références de régression. L’ensemble provient de la même guitare et ne permet pas de prédire le taux de réussite sur un autre instrument ou au micro d’un téléphone.
+
+## Power chords et essais complémentaires
+
+- **Guitare électrique**. Les sons [EGFxSet, collection Guitar Chord Mix de ryangowe](https://huggingface.co/datasets/ryangowe/guitar-chord-mix/tree/4448053ced18e67a9f66bfab47ac2de3cc0b4521) sont également sous licence CC BY 4.0. Les cordes enregistrées séparément sont superposées avec un léger décalage. Les 96 quintes couvrent douze fondamentales, deux ou trois cordes et quatre conditions (clair, RAT, TubeScreamer, saturation du mélange clair). Les 96 ont donné la bonne proposition et les 36 cordes isolées ont été rejetées. Ces extraits ont servi au réglage. Il manque encore une validation de power chords joués en entier devant un téléphone.
+- **Régression locale**. Les notes de Höfner Club de [Karoryfer Samples](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars), collection « twang » sous licence CC0, sont reprises de Key-Shift. Le script `scripts/build-fixtures.mjs` décrit leur préparation. Les 60 doigtés assemblés sont tous reconnus en standard, à ±30 cents, un demi-ton plus bas, avec bruit à −30 dB, avec 40 ms entre cordes et à 44,1 et 48 kHz. Les 60 cas de saturation après mélange passent aussi. Sur 180 essais cumulant bruit, réflexions, désaccord et variations de jeu, le moteur trouve 178 noms exacts et demande de rejouer deux fois. Les tests isolent aussi le cas du Ré avec une résonance proche du Si, les attaques lentes, la corde isolée et le seuil du micro.
+- **Transposition et bibliothèque**. Vérification des 28 anciens types, y compris les trois actuels, sur douze fondamentales et 25 positions avec basse, retour à l’original, copie, rechargement et compatibilité des sauvegardes.
+- **Navigateur**. Chromium et Playwright utilisent le véritable AudioWorklet et le worker avec un flux simulé. Le parcours couvre la capture, la correction rapide, la validation, la transposition, le déplacement, la suppression, la persistance, le refus du micro et le stockage indisponible. Les huit formats contrôlés vont de 320 × 568 à 1 366 × 900.
+
+## Reproduire les mesures
+
+Après `npm ci`, `npm test` exécute les essais locaux sans téléchargement audio. Pour inclure les prises externes, Linux et macOS permettent ces commandes avec Python 3 et Node.js.
+
+```sh
+python3 scripts/fetch-evaluation.py
+KEYSHIFT_AUDIO=tests/recordings npm test -- --reporter=verbose
+```
+
+Le script récupère 636 WAV depuis les deux révisions indiquées, dans `tests/recordings/`. Ces sons sont exclus de Git et de la publication. Le rapport liste les écarts par fichier. La référence v0.1.0 correspond au moteur du commit `8cf86bf`, évalué avec le même protocole.
+
+## Validation sur téléphone
+
+Comparer les trois formes de Ré puis des accords ouverts et barrés sur Chrome Android et Safari iOS. Varier la distance au micro et le niveau de saturation. Relever la première proposition et les refus pour chaque prise. Sur une guitare accordée en Eb, vérifier aussi les noms avec la compensation active. Tester la reprise après mise en arrière-plan, les autorisations et le maintien de l’écran sur le matériel cible.

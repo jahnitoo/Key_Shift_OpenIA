@@ -21,7 +21,7 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
         if (ev.type === "onset") post({ type: "onset" });
         else {
           const t0 = performance.now();
-          const analysis = analyzeStrum(ev.samples, d.sampleRate);
+          const analysis = analyzeStrum(ev.samples, d.sampleRate, d.gateDb);
           locked = analysis.recognized;
           post({ type: "result", analysis, ms: Math.round(performance.now() - t0) });
         }

@@ -4,12 +4,12 @@
 
 [Ouvrir KeyShift sur GitHub Pages](https://jahnitoo.github.io/Key_Shift_OpenIA/)
 
-KeyShift reconnaît un accord de guitare à la fois, vous laisse le vérifier et transpose votre progression. Le traitement du son et les sauvegardes restent dans votre navigateur.
+KeyShift reconnaît trois types d’accords de guitare, **majeur (D), mineur (Dm) et power chord (D5)**. Vous validez chaque accord avant de transposer la progression. Le traitement du son et les sauvegardes restent dans votre navigateur.
 
 ## Jouer une progression
 
 1. Appuyez sur **Activer le micro** et autorisez son utilisation. Posez le téléphone près de la guitare. Grattez un accord et laissez-le sonner une seconde.
-2. Vérifiez le nom en cyan et la basse éventuelle. La proposition reste figée. Choisissez une autre lecture, **Corriger** ou **Rejouer** si besoin. Seul **Valider** ajoute l’accord. **Saisie manuelle** fonctionne aussi sans micro.
+2. Vérifiez la proposition en cyan. Si vous obtenez D5 à la place de D, touchez **D**. Pour changer la fondamentale, touchez **Corriger**. Vous pouvez aussi **Rejouer**. Seul **Valider** ajoute l’accord. **Saisie manuelle** fonctionne aussi sans micro.
 3. Touchez une colonne pour corriger l’original, changer sa position avec les flèches ou le supprimer. Confirmez les modifications avec **Appliquer**.
 4. Appuyez sur **Enregistrer** et donnez un nom à la progression. Le dossier ouvre vos sauvegardes et permet de repartir sur une progression vide. Vous pouvez mettre à jour un enregistrement ou en faire une copie.
 5. Faites glisser la pastille ambre. Chaque cran vers la **gauche monte** d’un demi-ton, chaque cran vers la **droite descend** d’un demi-ton. Les boutons + et − permettent d’avancer d’un cran. La flèche circulaire revient à zéro.
@@ -19,7 +19,7 @@ KeyShift reconnaît un accord de guitare à la fois, vous laisse le vérifier et
 | Original | C | Am | F | G |
 | −2 demi-tons | Bb | Gm | Eb | F |
 
-Les deux lignes défilent ensemble. Le décalage, compris entre −12 et +12, s’applique toujours à l’original. Les suffixes et les basses sont conservés. Par exemple, Dmaj7/F# donne Cmaj7/E à −2.
+Les deux lignes défilent ensemble. Le décalage, compris entre −12 et +12, s’applique toujours à l’original. À −2, D, Dm et D5 deviennent C, Cm et C5. Les anciennes progressions conservent leurs extensions et leurs basses.
 
 ## Réglages et données
 
@@ -46,8 +46,8 @@ npm run e2e
 
 Le test de navigateur sert lui-même `dist/` sur le port 4173. Vous pouvez définir `CHROMIUM` pour indiquer un exécutable existant. Les captures d’écran sont écrites dans `tests/e2e/out/`. Le workflow GitHub Pages lance l’installation, les tests unitaires et la compilation sur `main`, puis publie uniquement `dist/`.
 
-## Périmètre de la v0.1.0
+## Reconnaissance en v0.2.0
 
-Le sélecteur manuel et le curseur prennent en charge **28 types d’accords** et une basse libre. L’analyse au micro compare **22 types** de trois à cinq notes distinctes. Les quintes seules, les onzièmes et les treizièmes se saisissent à la main. La première proposition peut hésiter entre deux noms compatibles avec les mêmes notes, par exemple Am7 et C6/A.
+Le micro et le sélecteur manuel proposent uniquement les trois types ci-dessus. Sur un Ré ouvert, le Fa♯ de la corde aiguë donne D, le Fa donne Dm. Si seules les notes Ré et La ressortent, le moteur propose D5. Une tierce étouffée peut donc changer le résultat. Les boutons sous l’accord permettent de changer de type en un geste.
 
-Les [notes techniques et résultats](TECHNIQUE.md) détaillent les choix, les essais de reconnaissance et les vérifications à faire sur instrument.
+Les [notes techniques et résultats](TECHNIQUE.md) détaillent le protocole, les essais sur accords enregistrés et les limites au micro. Les enregistrements externes sont facultatifs et se téléchargent séparément.

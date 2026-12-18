@@ -45,6 +45,16 @@ describe("détection des coups de médiator", () => {
   it("accords rapprochés (0,7 s) : chacun analysé sur ce qu'il a", () => {
     expect(names(run([G, D, Em, C], 0.7))).toEqual(["G", "D", "Em", "C"]);
   });
+  it("se recale sur les cordes après un court bruit de main", () => {
+    const signal = new Float32Array(RATE * 2);
+    signal.fill(0.012, Math.round(0.1 * RATE), Math.round(0.12 * RATE));
+    signal.set(strum(D, { spread: 0.04, dur: 1.2 }), Math.round(0.47 * RATE));
+    const events = new StrumDetector(RATE).push(signal);
+    expect(names(events)).toEqual(["D"]);
+    expect(events.filter((e) => e.type === "onset")).toHaveLength(1);
+    const segment = events.find((e) => e.type === "segment");
+    expect(segment?.samples[0]).not.toBe(0);
+  });
   it("bruit de fond seul : aucune attaque", () => {
     expect(run([], 1, { noise: 0.003 }).length).toBe(0);
   });

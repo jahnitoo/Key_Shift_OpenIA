@@ -1,39 +1,10 @@
-// Un seul dictionnaire pour le sélecteur manuel, le moteur et la validation du stockage.
-// Les intervalles sont repliés sur une octave. Le suffixe, lui, reste intact.
-export const INTERVALS = {
-  "": [0, 4, 7],
-  m: [0, 3, 7],
-  "7": [0, 4, 7, 10],
-  maj7: [0, 4, 7, 11],
-  m7: [0, 3, 7, 10],
-  sus2: [0, 2, 7],
-  sus4: [0, 5, 7],
-  dim: [0, 3, 6],
-  aug: [0, 4, 8],
-  dim7: [0, 3, 6, 9],
-  m7b5: [0, 3, 6, 10],
-  "6": [0, 4, 7, 9],
-  m6: [0, 3, 7, 9],
-  add9: [0, 2, 4, 7],
-  madd9: [0, 2, 3, 7],
-  "7sus4": [0, 5, 7, 10],
-  mMaj7: [0, 3, 7, 11],
-  "9": [0, 2, 4, 7, 10],
-  maj9: [0, 2, 4, 7, 11],
-  m9: [0, 2, 3, 7, 10],
-  "7b9": [0, 1, 4, 7, 10],
-  "7#9": [0, 3, 4, 7, 10],
-  "5": [0, 7],
-  "11": [0, 2, 4, 5, 7, 10],
-  m11: [0, 2, 3, 5, 7, 10],
-  "13": [0, 2, 4, 5, 7, 9, 10],
-  maj13: [0, 2, 4, 5, 7, 9, 11],
-  m13: [0, 2, 3, 5, 7, 9, 10],
-};
-export type Quality = keyof typeof INTERVALS;
-export const QUALITIES: Quality[] = [
-  "",
-  "m",
+// Les nouvelles entrées sont toujours des majeurs, des mineurs ou des quintes.
+export const CAPTURE_QUALITIES = ["", "m", "5"] as const;
+export type CaptureQuality = (typeof CAPTURE_QUALITIES)[number];
+
+// Les anciennes progressions restent lisibles et transposables à l’identique.
+export const QUALITIES = [
+  ...CAPTURE_QUALITIES,
   "7",
   "maj7",
   "m7",
@@ -54,13 +25,13 @@ export const QUALITIES: Quality[] = [
   "m9",
   "7b9",
   "7#9",
-  "5",
   "11",
   "m11",
   "13",
   "maj13",
   "m13",
-];
+] as const;
+export type Quality = (typeof QUALITIES)[number];
 
 export interface Chord {
   readonly root: number;

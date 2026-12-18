@@ -41,14 +41,18 @@ export function framePeaks(x: Float32Array, sampleRate: number): Peak[][] {
 
   // Énergie de chaque trame, pour ne garder que celles à moins de 20 dB de la plus forte.
   const starts: number[] = [];
-  const energies: number[] = [];
-  for (let s = 0; s + n <= x.length; s += hop) {
+  const last = x.length - n;
+  if (last < 0) return [];
+  for (let s = 0; s <= last; s += hop) starts.push(s);
+  // Conserver la fin du geste, même si sa durée ne tombe pas sur un
+  // pas de FFT. Ne pas donner deux voix à des trames quasi identiques.
+  if (last - starts[starts.length - 1] >= hop / 3) starts.push(last);
+  else starts[starts.length - 1] = last;
+  const energies = starts.map((s) => {
     let e = 0;
     for (let i = 0; i < n; i++) e += x[s + i] * x[s + i];
-    starts.push(s);
-    energies.push(e);
-  }
-  if (starts.length === 0) return [];
+    return e;
+  });
   const eMax = Math.max(...energies);
   const out: Peak[][] = [];
   starts.forEach((s, idx) => {

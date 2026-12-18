@@ -1,6 +1,8 @@
 // Préférences dans localStorage, clé versionnée. Lecture dans un try/catch, fusion avec les défauts,
 // bornage de chaque valeur lue. Changer une valeur par défaut = migration explicite (defaultsVersion).
 
+import { DEFAULT_GATE_DB } from "../dsp/strum";
+
 export const PREFS_KEY = "keyshift-openia.prefs.v1";
 
 export interface Prefs {
@@ -15,7 +17,7 @@ export interface Prefs {
 
 export const DEFAULTS: Prefs = {
   tuning: 0,
-  gateDb: -45,
+  gateDb: DEFAULT_GATE_DB,
   keepAwake: true,
   deviceId: "",
   defaultsVersion: 1,

@@ -8,6 +8,7 @@
 // Mesuré (vraies notes) : 6 dB attrape un accord regratté 0,7 s après le précédent qui sonne encore ; 4,5 dB
 // déclenche plusieurs fois sur un même coup.
 
+export const DEFAULT_GATE_DB = -45;
 export const SKIP_S = 0.08;
 export const KEEP_S = 0.72;
 export const MIN_KEEP_S = 0.4;
@@ -29,6 +30,7 @@ export class StrumDetector {
   private blockFill = 0;
   private recent: number[] = [];
   private lastOnset = -Infinity;
+  private loudest = -Infinity;
   /** Position absolue de l'attaque en cours d'enregistrement, ou null. */
   private onsetAt: number | null = null;
   /** Dernier niveau mesuré, en dBFS (RMS sur 10 ms). */
@@ -36,7 +38,7 @@ export class StrumDetector {
 
   constructor(
     readonly sampleRate: number,
-    public gateDb = -45,
+    public gateDb = DEFAULT_GATE_DB,
   ) {
     this.ring = new Float32Array(Math.round(RING_S * sampleRate));
     this.block = Math.round(BLOCK_S * sampleRate);
@@ -78,6 +80,17 @@ export class StrumDetector {
     this.recent.push(db);
     if (this.recent.length > LOOKBACK_BLOCKS) this.recent.shift();
     const now = this.total;
+    // Une touche de la main ou le déplacement du médiator peut déclencher
+    // le seuil avant les cordes. Recaler la fenêtre sur une attaque nettement
+    // plus forte plutôt que figer le bruit de main ou la première corde seule.
+    if (this.onsetAt !== null) {
+      const elapsed = (now - this.onsetAt) / this.sampleRate;
+      if (elapsed < SKIP_S + MIN_KEEP_S && elapsed > 0.065 && db > this.loudest + 8) {
+        this.onsetAt = now - this.block;
+        this.lastOnset = now;
+      }
+      this.loudest = Math.max(db, this.loudest);
+    }
     const isOnset = db > this.gateDb && db - floor >= RISE_DB && now - this.lastOnset >= REFRACTORY_S * this.sampleRate;
     if (!isOnset) return;
     this.lastOnset = now;
@@ -88,6 +101,7 @@ export class StrumDetector {
       if (start - this.onsetAt < (SKIP_S + MIN_KEEP_S) * this.sampleRate) return;
       events.push({ type: "segment", samples: this.extract(this.onsetAt, start) });
     }
+    this.loudest = db;
     this.onsetAt = start;
     events.push({ type: "onset" });
   }

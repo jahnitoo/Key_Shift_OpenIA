@@ -1,42 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { analyzeStrum } from "../src/dsp/chroma";
 import { KEEP_S, SKIP_S } from "../src/dsp/strum";
-import { chordName, transpose, type Chord } from "../src/theory/chords";
+import { chordName, pc, transpose, type Chord } from "../src/theory/chords";
 import { RATE, note, rng, strum, type StrumOpts } from "./guitar";
 
-// Doigtés indépendants du dictionnaire de l'analyseur, du grave vers l'aigu.
-const extended: Record<string, number[]> = {
-  C7: [48, 52, 58, 60, 64],
-  G7: [43, 47, 50, 55, 59, 65],
-  D7: [50, 57, 60, 66],
-  E7: [40, 47, 50, 56, 59, 64],
-  A7: [45, 52, 55, 61, 64],
-  Cmaj7: [48, 52, 55, 59, 64],
-  Am7: [45, 52, 55, 60, 64],
-  Em7: [40, 47, 50, 55, 59, 64],
-  Dm7: [50, 57, 60, 65],
-  Bm7: [47, 54, 57, 62, 66],
-  Dsus2: [50, 57, 62, 64],
-  Dsus4: [50, 57, 62, 67],
-  Asus2: [45, 52, 57, 59, 64],
-  Asus4: [45, 52, 57, 62, 64],
-  Cdim: [48, 54, 60, 63],
-  Cdim7: [48, 54, 57, 63],
-  Cadd9: [48, 52, 55, 62, 67],
-  C9: [48, 52, 58, 62, 67],
-  Bm7b5: [47, 53, 57, 62],
-  "C/E": [40, 48, 52, 55, 60, 64],
-  "C/G": [43, 48, 52, 55, 60, 64],
-  "D/F#": [42, 50, 57, 62, 66],
-  "Am/C": [48, 52, 57, 60, 64],
-  "G/B": [47, 50, 55, 59, 67],
-};
-const examples = new Map<string, number[] | Chord>();
-for (let i = 0; i < 24; i++) {
-  const c: Chord = { root: i >> 1, quality: i % 2 ? "m" : "" };
-  examples.set(chordName(c), c);
+// Deux formes de triades et trois positions de quinte par fondamentale.
+// La quinte peut tenir sur deux cordes ou doubler la fondamentale à l’octave.
+const examples: [string, number[] | Chord][] = [];
+for (let root = 0; root < 12; root++) {
+  for (const quality of ["", "m"] as const) {
+    const chord = { root, quality };
+    examples.push([chordName(chord), chord]);
+  }
+  const bass = 40 + pc(root - 4);
+  const name = chordName({ root, quality: "5" });
+  examples.push(
+    [name, [bass, bass + 7]],
+    [name, [bass, bass + 7, bass + 12]],
+    [chordName({ root: pc(root + 5), quality: "5" }), [bass + 5, bass + 12, bass + 17]],
+  );
 }
-for (const [name, notes] of Object.entries(extended)) examples.set(name, notes);
 
 function segment(samples: Float32Array, rate = RATE) {
   const from = Math.round(SKIP_S * RATE);
@@ -65,27 +48,57 @@ describe("accords grattés assemblés à partir de notes de guitare CC0", () => 
       const errors: string[] = [];
       for (const [name, chord] of examples) {
         const a = analyzeStrum(segment(strum(chord, options), rate), rate);
-        const got = chordName(transpose(a.candidates[0].chord, -(options.semitones ?? 0)));
+        const got = a.recognized ? chordName(transpose(a.candidates[0].chord, -(options.semitones ?? 0))) : "?";
         if (!a.recognized || got !== name) errors.push(name + " → " + got + " (" + a.confidence + ")");
       }
       expect(errors).toEqual([]);
     },
     15000,
   );
-  it("affiche les deux lectures de Am7 = C6/A, avec une confiance réduite", () => {
-    const a = analyzeStrum(segment(strum(extended.Am7)), RATE);
-    expect(a.candidates.slice(0, 2).map((c) => chordName(c.chord))).toEqual(["Am7", "C6/A"]);
-    expect(a.confidence).toBeLessThan(85);
-    expect(a.confidence).toBeGreaterThan(0);
+  it("distingue D, Dm et D5 malgré une résonance proche du Si grave", () => {
+    for (const [name, notes] of [
+      ["D", [50, 57, 62, 66]],
+      ["Dm", [50, 57, 62, 65]],
+      ["D5", [50, 57, 62]],
+    ] as const) {
+      const samples = strum([...notes]).map((v, i) => v + 0.08 * Math.sin((2 * Math.PI * 124 * i) / RATE));
+      const a = analyzeStrum(segment(samples), RATE);
+      expect(a.recognized, name).toBe(true);
+      const choices = a.candidates.map((c) => chordName(c.chord));
+      expect(choices[0]).toBe(name);
+      expect(choices.sort()).toEqual(["D", "D5", "Dm"]);
+    }
   });
+  it("attend la tierce de Ré quand la chanterelle arrive à la fin du geste", () => {
+    const slow = strum([50, 57, 62, 66], { spread: 0.18 });
+    const result = analyzeStrum(segment(slow), RATE);
+    expect(result.recognized && chordName(result.candidates[0].chord)).toBe("D");
+  });
+  it("préserve la tierce de Mi quand le grave a été filtré", () => {
+    const high = strum([52, 59, 64, 68]);
+    const result = analyzeStrum(segment(high), RATE);
+    expect(result.recognized && chordName(result.candidates[0].chord)).toBe("E");
+  });
+  it("respecte le seuil réglé pour les prises très faibles", () => {
+    const weak = segment(strum([50, 57, 62, 66])).map((v) => v * 0.01);
+    expect(analyzeStrum(weak, RATE, -30).recognized).toBe(false);
+    expect(analyzeStrum(weak, RATE, -65).recognized).toBe(true);
+  });
+  it("préserve le type après saturation de l’accord complet", () => {
+    for (const [name, chord] of examples) {
+      const wet = strum(chord, { seed: 91 }).map((v) => Math.tanh(6 * v));
+      const a = analyzeStrum(segment(wet), RATE);
+      expect(a.recognized && chordName(a.candidates[0].chord), name).toBe(name);
+    }
+  }, 15000);
   it("rejette les 33 cordes isolées avec leurs harmoniques", () => {
     for (let m = 40; m <= 72; m++) expect(analyzeStrum(segment(note(m)), RATE).recognized, String(m)).toBe(false);
   });
-  it("rejette silence, impulsion courte, bruit, quinte isolée", () => {
+  it("rejette silence, impulsion courte, bruit", () => {
     const r = rng(4);
     const noise = Float32Array.from({ length: RATE }, () => r() - 0.5);
-    for (const x of [new Float32Array(RATE), noise, noise.slice(0, 700), segment(strum([40, 47, 52]))]) {
-      expect(analyzeStrum(x, RATE).confidence).toBe(0);
+    for (const x of [new Float32Array(RATE), noise, noise.slice(0, 700)]) {
+      expect(analyzeStrum(x, RATE)).toMatchObject({ confidence: 0, recognized: false, candidates: [] });
     }
   });
   it("lit une triade sans échantillons, avec des partiels et des amplitudes inégales", () => {
@@ -113,7 +126,7 @@ describe("accords grattés assemblés à partir de notes de guitare CC0", () => 
 it("résiste à des écarts de niveau entre cordes, du bruit et deux réflexions simulées", () => {
   let total = 0,
     correct = 0,
-    top3 = 0,
+    rightRoot = 0,
     rejected = 0;
   const random = rng(731);
   for (let pass = 0; pass < 3; pass++) {
@@ -130,11 +143,11 @@ it("résiste à des écarts de niveau entre cordes, du bruit et deux réflexions
       if (!a.recognized) rejected++;
       else {
         if (chordName(a.candidates[0].chord) === name) correct++;
-        if (a.candidates.some((c) => chordName(c.chord) === name)) top3++;
+        if (a.candidates.some((c) => chordName(c.chord) === name)) rightRoot++;
       }
     }
   }
-  console.log({ total, correct, top3, rejected });
+  console.log({ total, correct, rightRoot, rejected });
   expect(correct / total).toBeGreaterThan(0.9);
-  expect(top3 / total).toBeGreaterThan(0.97);
+  expect(rightRoot / total).toBeGreaterThan(0.97);
 }, 20000);

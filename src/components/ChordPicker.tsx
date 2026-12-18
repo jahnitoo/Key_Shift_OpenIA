@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { chordName, NOTES, QUALITIES, type Chord } from "../theory/chords";
+import { chordName, NOTES, CAPTURE_QUALITIES, type Chord } from "../theory/chords";
 import { Icon } from "./Icons";
 
 interface Props {
@@ -14,56 +14,35 @@ export function ChordPicker({ initial, index, count, onApply, onDelete }: Props)
   const [chord, setChord] = useState<Chord>(initial ?? { root: 0, quality: "" });
   const [position, setPosition] = useState(index ?? count);
   const editing = index !== undefined;
-  const options = QUALITIES.slice(0, 8);
+  const legacy = chord.bass !== undefined || !CAPTURE_QUALITIES.some((q) => q === chord.quality);
   const preview = chord.bass === chord.root ? { root: chord.root, quality: chord.quality } : chord;
   return (
     <div className="picker">
       <h3>Fondamentale</h3>
       <div className="note-grid" role="group" aria-label="Fondamentale">
         {NOTES.map((note, i) => (
-          <button key={i} aria-pressed={chord.root === i} onClick={() => setChord({ ...chord, root: i })}>
+          <button
+            key={i}
+            aria-pressed={chord.root === i}
+            onClick={() => setChord({ root: i, quality: legacy ? "" : chord.quality })}
+          >
             {note}
           </button>
         ))}
       </div>
       <h3>Type d’accord</h3>
       <div className="quality-grid" role="group" aria-label="Type d’accord">
-        {options.map((q) => (
-          <button key={q} aria-pressed={chord.quality === q} onClick={() => setChord({ ...chord, quality: q })}>
-            {q || "Maj"}
+        {CAPTURE_QUALITIES.map((q) => (
+          <button
+            key={q}
+            aria-pressed={!legacy && chord.quality === q}
+            onClick={() => setChord({ root: chord.root, quality: q })}
+          >
+            {q === "5" ? "Power (5)" : q === "m" ? "Mineur" : "Majeur"}
           </button>
         ))}
       </div>
-      <div className="selects">
-        <label>
-          Autres types
-          <select
-            value={options.includes(chord.quality) ? "-" : chord.quality}
-            onChange={(e) => setChord({ ...chord, quality: e.target.value as Chord["quality"] })}
-          >
-            <option value="-" disabled>
-              Choisir…
-            </option>
-            {QUALITIES.slice(options.length).map((q) => (
-              <option key={q}>{q}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Basse
-          <select
-            value={chord.bass ?? ""}
-            onChange={(e) => setChord({ ...chord, bass: e.target.value === "" ? undefined : Number(e.target.value) })}
-          >
-            <option value="">Fondamentale</option>
-            {NOTES.map((note, i) => (
-              <option key={i} value={i}>
-                {note}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {legacy && <p>Ancien accord {chordName(chord)}. Choisissez un type pour le remplacer.</p>}
       {editing && (
         <div className="move">
           <button
