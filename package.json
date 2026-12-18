@@ -1,0 +1,32 @@
+{
+  "name": "keyshift",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "KeyShift — capturer une progression d'accords à la guitare, au micro, et la transposer demi-ton par demi-ton",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node tests/e2e/e2e.cjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/space-grotesk": "5.3.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-basic-ssl": "2.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "playwright": "1.58.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
+  }
+}

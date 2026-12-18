@@ -1,0 +1,105 @@
+import { GATE_MAX, GATE_MIN, type Prefs } from "../lib/prefs";
+import type { Microphone } from "../audio/useMicrophone";
+import { SafeSlider } from "./SafeSlider";
+
+const status = (v: boolean | null) => (v === null ? "inconnu" : v ? "actif" : "coupé");
+
+interface Props {
+  mic: Microphone;
+  prefs: Prefs;
+  change: (patch: Partial<Prefs>) => void;
+}
+
+export function Settings({ mic, prefs, change }: Props) {
+  const { settings, inputs } = mic;
+  const setSource = (patch: Partial<Prefs>) => {
+    mic.stop();
+    mic.clear();
+    change(patch);
+  };
+  return (
+    <div className="settings">
+      <div className="setting">
+        <h3>Accordage de la guitare</h3>
+        <div className="seg">
+          <button aria-pressed={!prefs.tuning} onClick={() => setSource({ tuning: 0 })}>
+            Standard
+          </button>
+          <button aria-pressed={!!prefs.tuning} onClick={() => setSource({ tuning: -1 })}>
+            Un demi-ton plus bas
+          </button>
+        </div>
+        <p>
+          En accordage Eb, KeyShift affiche la forme jouée. Un Eb entendu devient un E. Réactivez le micro après un
+          changement.
+        </p>
+      </div>
+      <div className="setting">
+        <h3>Micro</h3>
+        {inputs.length > 1 && (
+          <select
+            aria-label="Entrée audio"
+            value={prefs.deviceId}
+            onChange={(e) => setSource({ deviceId: e.target.value })}
+          >
+            <option value="">Micro par défaut</option>
+            {inputs.map((input, i) => (
+              <option key={i} value={input.deviceId}>
+                {input.label || "Entrée " + (i + 1)}
+              </option>
+            ))}
+          </select>
+        )}
+        {settings ? (
+          <p>
+            {settings.label || "Micro par défaut"} {settings.sampleRate && " · " + settings.sampleRate + " Hz"}
+            <br />
+            Écho {status(settings.echoCancellation)}, filtre de bruit {status(settings.noiseSuppression)}, gain
+            automatique {status(settings.autoGainControl)}.
+          </p>
+        ) : (
+          <p>Activez le micro pour vérifier les réglages du navigateur. Le son reste sur cet appareil.</p>
+        )}
+      </div>
+      <div className="setting">
+        <h3>
+          Seuil d’écoute <span>{prefs.gateDb} dB</span>
+        </h3>
+        <SafeSlider
+          min={GATE_MIN}
+          max={GATE_MAX}
+          step={1}
+          value={prefs.gateDb}
+          onChange={(gateDb) => change({ gateDb })}
+          ariaLabel="Seuil d’écoute"
+          valueText={prefs.gateDb + " dB"}
+        />
+        <p>
+          Montez le seuil si le bruit déclenche l’écoute, baissez-le si la guitare est trop faible. Le trait ambre du
+          vumètre indique le seuil.
+        </p>
+      </div>
+      <div className="setting">
+        <label className="check">
+          <input type="checkbox" checked={prefs.keepAwake} onChange={(e) => change({ keepAwake: e.target.checked })} />
+          Garder l’écran allumé pendant l’écoute
+        </label>
+        <p>
+          {mic.wake === "on"
+            ? "Maintien actif"
+            : mic.wake === "unsupported"
+              ? "Indisponible sur ce navigateur"
+              : "Maintien inactif"}
+        </p>
+      </div>
+      <div className="setting">
+        <h3>Pour une bonne prise</h3>
+        <p>
+          Posez le téléphone près de la guitare. Grattez un seul accord et laissez-le sonner une seconde. Vérifiez la
+          basse et les extensions avant de valider. La confiance indique à quel point les notes correspondent au modèle.
+        </p>
+        <p>Pour transposer, faites glisser la pastille vers la gauche pour monter ou vers la droite pour descendre.</p>
+      </div>
+    </div>
+  );
+}
