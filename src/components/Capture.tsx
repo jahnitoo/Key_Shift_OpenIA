@@ -6,28 +6,6 @@ import type { Prefs } from "../lib/prefs";
 import { chordName, type Chord } from "../theory/chords";
 import { Icon } from "./Icons";
 
-// Motif de cordes, indépendant du vumètre. En écoute, l'amplitude suit le RMS.
-const strings = Array.from({ length: 9 }, (_, j) =>
-  Array.from({ length: 361 }, (_, i) => {
-    const x = i / 360;
-    const envelope = Math.sin(Math.PI * x) ** 2 * (0.66 + 0.34 * Math.cos(4 * Math.PI * x));
-    const y = envelope * Math.sin(x * 7 * Math.PI + j * 0.39) * 55;
-    return (i ? "L" : "M") + i + " " + y.toFixed(2);
-  }).join(""),
-);
-
-function Strings({ scale }: { scale: number }) {
-  return (
-    <svg className="strings" preserveAspectRatio="none" viewBox="0 -62 360 124" aria-hidden="true">
-      <g style={{ transform: "scaleY(" + scale + ")" }}>
-        {strings.map((d, i) => (
-          <path key={i} d={d} strokeOpacity={i === 0 || i === 8 ? 0.9 : 0.5} vectorEffect="non-scaling-stroke" />
-        ))}
-      </g>
-    </svg>
-  );
-}
-
 type CaptureProps = {
   mic: Microphone;
   prefs: Prefs;
@@ -40,8 +18,6 @@ function Reading({ mic, onManual, onAdd }: CaptureProps) {
   const proposal = mic.proposal;
   const chord = proposal?.chords[selected];
   const name = chord && chordName(chord);
-  const level = Math.min(1, Math.max(0, (mic.level + 80) / 80));
-  const scale = mic.state === "on" ? 0.1 + level * 1.35 : 0.84;
   const message =
     mic.state === "off"
       ? "Majeur, mineur ou power chord"
@@ -54,39 +30,33 @@ function Reading({ mic, onManual, onAdd }: CaptureProps) {
             : "Grattez un accord et laissez-le sonner.";
   return (
     <>
-      <div className="signal">
-        <Strings scale={scale} />
+      <div className="readout">
         {proposal ? (
-          <div className="reading" aria-live="polite">
-            <strong data-testid="proposal">{name}</strong>
-            <span>{selected ? "Type modifié" : "Confiance " + proposal.confidence + "/100"}</span>
-          </div>
+          <>
+            <div className="reading" aria-live="polite">
+              <strong data-testid="proposal">{name}</strong>
+              <span>{selected ? "Type modifié" : "Confiance " + proposal.confidence + "/100"}</span>
+            </div>
+            <div className="choices">
+              {proposal.chords.map(
+                (item, i) =>
+                  i !== selected && (
+                    <button key={i} className="pill" onClick={() => setSelected(i)}>
+                      {chordName(item)}
+                    </button>
+                  ),
+              )}
+              <button className="pill" onClick={() => onManual(chord)}>
+                Corriger
+              </button>
+            </div>
+          </>
         ) : (
-          <span className="idle-note" aria-hidden="true">
-            –
-          </span>
+          <div role="status" className="prompt">
+            {message}
+          </div>
         )}
-        <Strings scale={scale} />
       </div>
-      {proposal ? (
-        <div className="choices">
-          {proposal.chords.map(
-            (item, i) =>
-              i !== selected && (
-                <button key={i} className="pill" onClick={() => setSelected(i)}>
-                  {chordName(item)}
-                </button>
-              ),
-          )}
-          <button className="pill" onClick={() => onManual(chord)}>
-            Corriger
-          </button>
-        </div>
-      ) : (
-        <div role="status" className="prompt">
-          {message}
-        </div>
-      )}
       <div className="transport">
         {proposal ? (
           <button className="pill" onClick={mic.clear}>

@@ -83,6 +83,8 @@ async function run() {
     await page.goto(server.resolvedUrls.local[0]);
     await page.evaluate(() => document.fonts.ready);
     await shot("accueil");
+    assert.equal(await page.getByTestId("degrees").count(), 0);
+    assert.equal(await page.locator(".strings, .idle-note").count(), 0);
     await rows([]);
     await shift(0);
     const panel = page.locator(".progression");
@@ -104,6 +106,9 @@ async function run() {
     await play("C");
     assert.equal((await panel.boundingBox()).y, y);
     await shot("proposition");
+    await page.setViewportSize({ width: 320, height: 568 });
+    assert(await page.locator(".readout").evaluate((el) => el.clientWidth >= el.scrollWidth));
+    await page.setViewportSize({ width: 412, height: 780 });
     await strum("G");
     await page.waitForTimeout(1250);
     assert.equal(await proposal.innerText(), "C");
@@ -152,6 +157,8 @@ async function run() {
     await tap("Un demi-ton plus grave");
     await shift(-2);
     await rows(original, moved);
+    assert.equal(await page.getByTestId("degrees").innerText(), "I – vi – IV – V");
+    assert.equal(await page.locator(".key-label").innerText(), "≈ C maj. → Bb");
     await shot("comparaison");
     await tap("Enregistrer");
     await page.getByLabel("Nom de la session").fill("Refrain");
@@ -251,6 +258,7 @@ async function run() {
     await tap("Power (5)");
     await tap("Valider G5");
     await rows([...original, "C", "G5"], [...moved, "Bb", "F5"]);
+    assert.equal(await page.getByTestId("degrees").innerText(), "I – vi – IV – V – I – V⁵");
     await tap("Couper le micro");
     console.log("Refus micro, saisie de secours, brouillon, accordage Eb et correction OK");
 
@@ -277,6 +285,7 @@ async function run() {
           .map((b) => b.outerHTML.slice(0, 70)),
       }));
       assert.equal(layout.overflow, false);
+      assert(await page.getByTestId("degrees").evaluate((el) => el.clientWidth >= el.scrollWidth));
       assert.equal(layout.misaligned, false);
       assert.deepEqual(layout.small, []);
       if (height >= 740) assert(layout.bottom <= height, JSON.stringify(layout));

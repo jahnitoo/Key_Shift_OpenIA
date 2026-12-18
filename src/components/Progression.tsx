@@ -1,5 +1,6 @@
 import { LIMIT, type Draft } from "../lib/library";
 import { chordName, transpose } from "../theory/chords";
+import { DegreeLine } from "./Degrees";
 import { Icon } from "./Icons";
 import { SafeSlider } from "./SafeSlider";
 
@@ -18,6 +19,7 @@ interface Props {
   onCopy: () => void;
   onClear: () => void;
   onOverview: () => void;
+  onDegrees: () => void;
 }
 
 export function Progression({
@@ -32,6 +34,7 @@ export function Progression({
   onCopy,
   onClear,
   onOverview,
+  onDegrees,
 }: Props) {
   const { name, sections, active, shift } = draft;
   const { chords } = sections[active];
@@ -106,6 +109,7 @@ export function Progression({
             </div>
           ))}
         </div>
+        <DegreeLine section={sections[active]} shift={shift} onOpen={onDegrees} />
         <div className="section-actions">
           <button className="text-button" onClick={onCopy} disabled={!hasChords}>
             <Icon name="copy" size={17} />

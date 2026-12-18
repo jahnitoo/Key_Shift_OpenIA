@@ -22,6 +22,14 @@ La première section s’appelle **Couplet**. Touchez le crayon de la section ac
 - **Vider** demande confirmation et retire les accords de la section active. Les autres sections et les sauvegardes restent intactes.
 - **Enregistrer** conserve toutes les sections sous un même nom, avec la transposition du morceau. Le dossier **Mes sessions** permet de rouvrir une sauvegarde ou de démarrer une session vide. Les anciennes progressions sont reprises comme sessions à une section.
 
+## Lire les degrés
+
+Au deuxième accord, une ligne sous la grille propose une tonalité et les degrés de la section. Pour **C Am F G C G5**, elle indique **≈ C maj.** et **I – vi – IV – V – I – V⁵**. Le signe ≈ indique une estimation. À −2 demi-tons, la tonalité passe de C à Bb et les degrés restent les mêmes.
+
+Touchez la ligne pour voir chaque accord avec son degré, y compris dans une longue progression. Si vous entendez la suite dans une autre tonalité, choisissez la **Tonalité d’origine** puis **Appliquer**. Le choix reste propre à cette section. Vous pouvez revenir à **Automatique** à tout moment.
+
+Les majuscules désignent les accords majeurs, les minuscules les mineurs et le ⁵ les power chords. Avec uniquement des quintes, KeyShift propose un centre et utilise la gamme majeure comme repère. En mineur, les degrés suivent la gamme mineure naturelle. Par exemple, **Am F C G** donne **i – VI – III – VII** en la mineur.
+
 ## Transposer le morceau
 
 Faites glisser la pastille ambre. Chaque cran vers la **gauche monte** d’un demi-ton, chaque cran vers la **droite descend** d’un demi-ton. Les boutons + et − permettent d’avancer d’un cran. La flèche circulaire revient à zéro.
@@ -60,6 +68,6 @@ Les tests de navigateur servent `dist/` sur les ports 4173 et 4175. Vous pouvez 
 
 ## Reconnaissance des accords
 
-Le micro et le sélecteur manuel proposent uniquement les trois types ci-dessus. Sur un Ré ouvert, le Fa♯ de la corde aiguë donne D, le Fa donne Dm. Si seules les notes Ré et La ressortent, le moteur propose D5. Une tierce étouffée peut donc changer le résultat. Les boutons sous l’accord permettent de changer de type en un geste.
+Le micro et le sélecteur manuel proposent uniquement les trois types ci-dessus. Sur un Ré ouvert, le Fa♯ de la corde aiguë donne D, le Fa donne Dm. Si seules les notes Ré et La ressortent, le moteur propose D5. Une tierce étouffée peut donc changer le résultat. Les boutons à côté de l’accord permettent de changer de type en un geste.
 
 Les [notes techniques et résultats](TECHNIQUE.md) détaillent le protocole, les essais sur accords enregistrés et les limites au micro. Les enregistrements externes sont facultatifs et se téléchargent séparément.

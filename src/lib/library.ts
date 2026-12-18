@@ -1,3 +1,4 @@
+import { isKey, type Key } from "../theory/degrees";
 import { isChord, type Chord } from "../theory/chords";
 
 export const STORAGE_KEY = "keyshift-openia.library.v2";
@@ -7,6 +8,7 @@ export const LIMIT = 12;
 export interface Section {
   name: string;
   chords: Chord[];
+  tonality?: Key;
 }
 export interface Draft {
   id: string | null;
@@ -43,7 +45,9 @@ function readDraft(raw: unknown): Draft | null {
   for (const s of source) {
     if (!s || !Array.isArray(s.chords) || !s.chords.every(isChord)) return null;
     const label = typeof s.name === "string" ? s.name.trim().slice(0, 60) : "";
-    sections.push({ name: label || "Section " + (sections.length + 1), chords: s.chords });
+    const section: Section = { name: label || "Section " + (sections.length + 1), chords: s.chords };
+    if (isKey(s.tonality)) section.tonality = s.tonality;
+    sections.push(section);
   }
   return {
     id: typeof d.id === "string" && d.id ? d.id : null,

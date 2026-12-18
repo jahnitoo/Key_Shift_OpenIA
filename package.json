@@ -1,7 +1,7 @@
 {
   "name": "keyshift",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "KeyShift — capturer une progression d'accords à la guitare, au micro, et la transposer demi-ton par demi-ton",
   "scripts": {

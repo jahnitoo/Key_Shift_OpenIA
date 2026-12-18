@@ -1,4 +1,4 @@
-# KeyShift v0.3.0 · Conception et validation
+# KeyShift v0.4.0 · Conception et validation
 
 ## Étude des dépôts
 
@@ -19,7 +19,7 @@ Le code commun est intégré localement. Aucune application sœur n’est requis
 - **React 18 et TypeScript strict** avec Vite 7, Vitest 5 et Playwright. Les versions sont figées dans le manifeste et le verrou npm. Les outils de compilation et de test ont été actualisés après les alertes npm sur la chaîne historique Vite 5/Vitest 2.
 - **Interface** en français, au vouvoiement. Fond bleu nuit `#131820`, affichage creusé `#0b0f15`, mesure cyan `#46d2ff`, transposition ambre `#ffb03b`, rayons de 10 px et commandes principales de 44 px au minimum. Space Grotesk et JetBrains Mono sont hébergées avec l’application. Les versions mobiles affichent les informations de build dans Réglages.
 - **Interactions** sur un écran principal. Les dialogues suivent le bouton de retour du téléphone. Le curseur demande un mouvement horizontal de la pastille. Les flèches gauche et droite du clavier suivent le sens visuel. Le signe est inversé uniquement pour cette commande, jamais pour le seuil du micro.
-- **Données** dans `localStorage`, sous `keyshift-openia.library.v2` et `keyshift-openia.prefs.v1`. Les sites d’un même compte GitHub Pages partagent leur origine. Ce préfixe évite d’écraser la bibliothèque du projet frère. Les nouvelles entrées sont limitées aux suffixes vide, `m` et `5`. Les anciens accords restent lisibles et transposables avec leur suffixe et leur basse. Le brouillon et les versions nommées contiennent leurs propres accords d’origine et un décalage entier. Les notes transposées sont calculées à l’affichage. Les noms utilisent une graphie fixe pour chaque classe de hauteur, sans déduction de tonalité.
+- **Données** dans `localStorage`, sous `keyshift-openia.library.v2` et `keyshift-openia.prefs.v1`. Les sites d’un même compte GitHub Pages partagent leur origine. Ce préfixe évite d’écraser la bibliothèque du projet frère. Les nouvelles entrées sont limitées aux suffixes vide, `m` et `5`. Les anciens accords restent lisibles et transposables avec leur suffixe et leur basse. Le brouillon et les versions nommées contiennent leurs propres accords d’origine et un décalage entier. Les notes transposées sont calculées à l’affichage. Les noms utilisent une graphie fixe pour chaque classe de hauteur, indépendamment de la tonalité estimée.
 - **Livraison** par GitHub Actions et Pages, avec chemins relatifs et fichiers séparés pour les deux fils de traitement audio. La date de compilation est affichée en heure de Paris.
 
 ## Sessions et vue complète
@@ -32,10 +32,18 @@ La sélection utilise la position des accords dans chaque section pour distingue
 
 Le parcours Playwright vérifie la reprise des données v1, les ajouts, le renommage, la sauvegarde, la suppression d’une section, la confirmation du vidage, la copie via le presse-papiers et le repli manuel. Il contrôle aussi l’affichage simultané de 96 accords dans une section et de 99 accords sur trois sections en portrait et paysage.
 
+## Degrés de la progression
+
+À partir de deux accords validés, `src/theory/degrees.ts` compare la section d’origine aux douze gammes majeures et aux douze mineures naturelles. Le score tient compte de la fondamentale et de la qualité des accords, de la fréquence de la tonique, de sa présence aux extrémités et des résolutions V–I. Le V majeur en mineur est admis. Le ♭VII en majeur reçoit un crédit partiel. Une suite de quintes donne seulement un centre estimé, avec les degrés repérés par rapport à la gamme majeure. Les degrés d’un morceau en mineur sont relatifs à la gamme mineure naturelle.
+
+Deux tonalités relatives peuvent convenir à une même suite. L’estimation ignore la mélodie, le rythme et les modulations internes. Une correction manuelle est conservée dans le champ facultatif `tonality` de la section. Revenir au calcul automatique ou retirer tous ses accords efface cette correction. Les accords enregistrés restent inchangés. La transposition déplace le nom de la tonique avec les accords et conserve les degrés.
+
+Les tests vérifient les lectures majeures, mineures, avec quintes et avec des accords anciens sur les 25 positions du curseur. Le parcours tactile couvre le détail d’une longue progression, la correction, sa persistance et le retour à l’estimation automatique.
+
 ## Du micro à la proposition
 
 1. Le geste de l’utilisateur démarre un AudioContext interactif. Les contraintes demandent de désactiver l’annulation d’écho, la réduction du bruit et le gain automatique, y compris si le périphérique demandé est indisponible. Le navigateur peut les ignorer. Réglages indique les valeurs rapportées par la piste. Le maintien de l’écran est demandé pendant la capture si disponible.
-2. Un AudioWorklet transfère des blocs mono de 1 024 échantillons par MessageChannel au Web Worker. La sortie du graphe est muette. Le vumètre est actualisé environ toutes les 50 ms. Les courbes cyan sont une illustration dont l’amplitude réagit au niveau sonore.
+2. Un AudioWorklet transfère des blocs mono de 1 024 échantillons par MessageChannel au Web Worker. La sortie du graphe est muette. Le vumètre est actualisé environ toutes les 50 ms. La zone centrale affiche une consigne ou la proposition et ses corrections.
 3. Le détecteur suit le niveau RMS par blocs de 10 ms. Une attaque doit franchir le seuil réglable (−45 dBFS par défaut) et dépasser de 6 dB le minimum des 60 ms précédentes. Une période réfractaire de 250 ms évite les déclenchements corde par corde. On laisse passer 80 ms de médiator puis on analyse 720 ms de son. Si le son dépasse le maximum initial de plus de 8 dB entre 65 et 480 ms, le détecteur recale le début de la fenêtre. Cela limite les déclenchements sur le bruit de la main. Une nouvelle attaque peut écourter la fenêtre si au moins 400 ms sont disponibles. La fenêtre nominale exige donc environ 0,8 s, auxquelles s’ajoutent les délais du matériel et du calcul.
 4. Le module pur `src/dsp/` applique une fenêtre de Hann d’environ 170 ms avec 50 % de recouvrement, une FFT complétée par des zéros (×4) et une interpolation parabolique des pics en échelle logarithmique. Les trames à plus de 20 dB sous la plus forte sont écartées. La moyenne circulaire des écarts au tempérament corrige le désaccord global fin.
 5. Une dernière trame couvre la fin du geste. Cela permet d’entendre une corde aiguë jouée tard. Un pic doit dépasser le seuil d’écoute diminué de 4 dB sur au moins deux trames et un tiers des trames disponibles.

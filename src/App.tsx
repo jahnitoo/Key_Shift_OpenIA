@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMicrophone } from "./audio/useMicrophone";
 import { Capture } from "./components/Capture";
 import { ChordPicker } from "./components/ChordPicker";
+import { DegreeDetail } from "./components/Degrees";
 import { Icon } from "./components/Icons";
 import { Progression, signed } from "./components/Progression";
 import { CopySelection, Overview, SectionForm } from "./components/SessionTools";
@@ -22,7 +23,7 @@ import { loadPrefs, savePrefs } from "./lib/prefs";
 import { moveChord, type Chord } from "./theory/chords";
 
 type View =
-  | { kind: "library" | "settings" | "save" | "new-section" | "section" | "copy" | "overview" }
+  | { kind: "library" | "settings" | "save" | "new-section" | "section" | "copy" | "overview" | "degrees" }
   | { kind: "picker"; initial?: Chord; index?: number };
 
 function Sheet({
@@ -102,7 +103,7 @@ export function App() {
   }
   const edit = (patch: Partial<Draft>) => store({ ...library, draft: { ...draft, ...patch } });
   function setChords(next: Chord[]) {
-    edit(updateSection(draft, { chords: next }));
+    edit(updateSection(draft, next.length ? { chords: next } : { chords: [], tonality: undefined }));
   }
   function apply(next: Draft) {
     edit(next);
@@ -167,6 +168,7 @@ export function App() {
         }}
         onSection={(create) => open({ kind: create ? "new-section" : "section" })}
         onCopy={() => open({ kind: "copy" })}
+        onDegrees={() => open({ kind: "degrees" })}
         onOverview={() => open({ kind: "overview" })}
         onClear={() => {
           if (!window.confirm("Vider « " + section.name + " » ? Tous les accords de cette section seront retirés."))
@@ -188,6 +190,15 @@ export function App() {
       {view?.kind === "copy" && (
         <Sheet title="Copier des accords" close={close}>
           <CopySelection draft={draft} onApply={apply} />
+        </Sheet>
+      )}
+      {view?.kind === "degrees" && (
+        <Sheet title="Tonalité et degrés" close={close}>
+          <DegreeDetail
+            section={section}
+            shift={draft.shift}
+            onApply={(tonality) => apply(updateSection(draft, { tonality }))}
+          />
         </Sheet>
       )}
       {view?.kind === "overview" && (
