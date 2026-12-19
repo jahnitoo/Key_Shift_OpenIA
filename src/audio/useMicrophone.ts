@@ -3,11 +3,11 @@ import { audioContext, resumeAudio } from "./ctx";
 import { Engine } from "./engine";
 import { listInputs, MicError, type AppliedSettings } from "./mic";
 import { useWakeLock } from "../lib/wakeLock";
-import { transpose, type Chord } from "../theory/chords";
-import type { Prefs } from "../lib/prefs";
+import { transpose, type Entry, type Instrument } from "../theory/chords";
+import { tuningFor, type Prefs } from "../lib/prefs";
 
 export interface Proposal {
-  chords: Chord[];
+  chords: Entry[];
   confidence: number;
 }
 
@@ -24,12 +24,12 @@ export function useMicrophone(prefs: Prefs) {
   const locked = useRef(false);
   const wake = useWakeLock(prefs.keepAwake && state === "on");
 
-  function clear() {
+  function clear(instrument?: Instrument) {
     locked.current = false;
     setProposal(null);
     setUnknown(false);
     setPending(false);
-    engine.current?.reset();
+    engine.current?.reset(instrument);
   }
 
   function stop() {
@@ -45,7 +45,7 @@ export function useMicrophone(prefs: Prefs) {
     stop();
     // L’interrupteur du micro ne doit ni ajouter ni effacer la proposition.
     if (!locked.current) clear();
-    const session = new Engine();
+    const session = new Engine(prefs.instrument);
     engine.current = session;
     const active = () => engine.current === session;
     const fail = (e: unknown) => {
@@ -71,7 +71,9 @@ export function useMicrophone(prefs: Prefs) {
           // Une proposition stable reste affichée même si une autre corde sonne.
           locked.current = true;
           setProposal({
-            chords: analysis.candidates.map((c) => transpose(c.chord, -prefs.tuning)),
+            chords: analysis.candidates.map((c) =>
+              transpose(c.chord, -tuningFor(prefs, c.chord.quality === "note" ? "bass" : "guitar")),
+            ),
             confidence: analysis.confidence,
           });
         },

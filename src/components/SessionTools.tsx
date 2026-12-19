@@ -57,7 +57,9 @@ export function SectionForm({
       </div>
       {creating && sources.length > 0 && (
         <label>
-          Accords de départ
+          {sources.some((s) => s.chords.some((c) => c.quality === "note"))
+            ? "Progression de départ"
+            : "Accords de départ"}
           <select value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="">Section vide</option>
             {sources.map((s, i) => (
@@ -207,6 +209,9 @@ export function CopySelection({ draft, onApply }: Props) {
     .filter((s) => s.chords.length);
   const chords = selected.flatMap((s) => s.chords);
   const shift = moved ? draft.shift : 0;
+  const items = chords.length ? chords : visible.flatMap((s) => s.chords);
+  const notes = items.filter((c) => c.quality === "note").length;
+  const itemName = notes === 0 ? "accord" : notes === items.length ? "note" : "élément";
   const text = selected
     .map((s) => (all ? s.name + "\n" : "") + s.chords.map((c) => chordName(transpose(c, shift))).join(" "))
     .join("\n\n");
@@ -253,7 +258,8 @@ export function CopySelection({ draft, onApply }: Props) {
       />
       <div className="select-tools">
         <span>
-          {chords.length} accord{chords.length > 1 ? "s" : ""}
+          {chords.length} {itemName}
+          {chords.length > 1 ? "s" : ""}
         </span>
         <button
           className="text-button"
@@ -278,7 +284,7 @@ export function CopySelection({ draft, onApply }: Props) {
                   <button
                     key={key}
                     className="pill"
-                    aria-label={s.name + ", accord " + (i + 1) + ", " + label}
+                    aria-label={s.name + (c.quality === "note" ? ", note " : ", accord ") + (i + 1) + ", " + label}
                     aria-pressed={!excluded.has(key)}
                     onClick={() => {
                       const next = new Set(excluded);

@@ -217,30 +217,44 @@ h1 {
   border-color: #32715b;
   background: #112d28;
 }
-.mic-state {
-  flex: none;
-  white-space: nowrap;
-  margin-left: auto;
+.mic-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.instruments {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font: 600 12px var(--font-mono);
-  letter-spacing: 0.05em;
-  color: #a2b1c3;
-  text-transform: uppercase;
+  flex: none;
+  padding: 0 2px;
+  background: var(--well);
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.led {
-  background: var(--muted);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.instruments button {
+  position: relative;
+  isolation: isolate;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 24px;
+  color: #aab8ca;
+  background: none;
 }
-.mic-state.on {
-  color: var(--good);
+.instruments button[aria-pressed="true"] {
+  background: none;
+  color: var(--voice);
 }
-.on .led {
-  background: currentColor;
-  box-shadow: 0 0 9px #3ddc8499;
+.instruments button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px 1px;
+  border-radius: 20px;
+  background: #102a38;
+  z-index: -1;
 }
 .meter {
   min-width: 0;
@@ -648,6 +662,9 @@ h3 {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
 }
+.octaves {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .quality-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -827,14 +844,15 @@ input:not([type="checkbox"]) {
   .reading strong {
     font-size: 38px;
   }
+  .instruments button {
+    font-size: 13px;
+    padding: 0 10px;
+  }
   .mic-command {
     min-width: 146px;
     padding: 0 10px;
     font-size: 14px;
     gap: 5px;
-  }
-  .mic-state {
-    font-size: 10px;
   }
   .prompt {
     font-size: 14px;
@@ -939,8 +957,9 @@ input:not([type="checkbox"]) {
     font-size: 13px;
     gap: 4px;
   }
-  .meter {
-    width: 18%;
+  .instruments button {
+    font-size: 12px;
+    padding: 0 7px;
   }
   .mic-command {
     min-width: 138px;
@@ -948,10 +967,6 @@ input:not([type="checkbox"]) {
   }
   .scope-toolbar {
     gap: 6px;
-  }
-  .mic-state {
-    letter-spacing: 0;
-    gap: 4px;
   }
   .section-tab,
   .new-section {
@@ -1136,10 +1151,6 @@ dialog.expanded {
   color: var(--accent);
 }
 @media (max-width: 410px) {
-  .mic-state {
-    letter-spacing: 0;
-    gap: 4px;
-  }
   .scope-toolbar {
     gap: 6px;
   }
@@ -1154,15 +1165,12 @@ dialog.expanded {
   }
 }
 @media (max-width: 350px) {
-  .mic-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .mic-command {
+    min-width: 125px;
+    padding: 0 6px;
   }
-  .meter {
-    width: 25%;
+  .instruments button {
+    padding: 0 6px;
   }
   .legend,
   .legend button {

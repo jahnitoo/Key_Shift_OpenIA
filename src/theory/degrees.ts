@@ -1,10 +1,10 @@
-import { NOTES, pc, type Chord, type Quality } from "./chords";
+import { NOTES, pc, type Entry } from "./chords";
 
 export interface Key {
   tonic: number;
   mode: "major" | "minor";
 }
-// Des quintes seules peuvent suggérer un centre sans en préciser le mode.
+// Une ligne de basse ou des quintes seules peuvent suggérer un centre sans en préciser le mode.
 export type Tonality = Key | { tonic: number; mode: "open" };
 
 export function isKey(value: unknown): value is Key {
@@ -27,7 +27,8 @@ const triads = {
   minor: ["minor", "dim", "major", "minor", "minor", "major", "major"],
 };
 
-function family(q: Quality) {
+function family(q: Entry["quality"]) {
+  if (q === "note") return "note";
   if (q === "5" || q.includes("sus")) return "open";
   if (q.startsWith("dim") || q === "m7b5") return "dim";
   if (q.startsWith("m") && !q.startsWith("maj")) return "minor";
@@ -36,7 +37,7 @@ function family(q: Quality) {
 
 // Comparer les accords entiers aux deux gammes, à partir de la progression
 // originale. L’ordre intervient pour distinguer deux tonalités relatives.
-function fit(chords: Chord[], { tonic, mode }: Key) {
+function fit(chords: Entry[], { tonic, mode }: Key) {
   let score = 0;
   for (let i = 0; i < chords.length; i++) {
     const { root, quality } = chords[i];
@@ -45,14 +46,15 @@ function fit(chords: Chord[], { tonic, mode }: Key) {
     const kind = family(quality);
     const expected = triads[mode][degree];
     const dominant = mode === "minor" && distance === 7 && kind === "major";
-    if (kind === expected || dominant) score += 3;
+    if (kind === "note") score += degree >= 0 ? 2 : -1;
+    else if (kind === expected || dominant) score += 3;
     else if (kind === "open" && expected && expected !== "dim") score += 2;
     else if (mode === "major" && distance === 10 && kind !== "minor")
       score += 0.5; // ♭VII rock
     else score -= 1.5;
 
     if (distance === 7) score += 0.35;
-    if (distance !== 0 || (kind !== "open" && kind !== expected)) continue;
+    if (distance !== 0 || (kind !== "open" && kind !== "note" && kind !== expected)) continue;
     score += 0.8;
     if (i === 0) score += 2.5;
     if (i === chords.length - 1) score += 1.2;
@@ -65,7 +67,7 @@ function fit(chords: Chord[], { tonic, mode }: Key) {
   return score;
 }
 
-export function estimateKey(chords: Chord[]): Tonality | null {
+export function estimateKey(chords: Entry[]): Tonality | null {
   if (chords.length < 2) return null;
   let best = keys[0];
   let highest = -Infinity;
@@ -81,7 +83,9 @@ export function estimateKey(chords: Chord[]): Tonality | null {
       }
     }
   }
-  return chords.every((c) => family(c.quality) === "open") ? { tonic: best.tonic, mode: "open" } : best;
+  return chords.every((c) => c.quality === "note" || family(c.quality) === "open")
+    ? { tonic: best.tonic, mode: "open" }
+    : best;
 }
 
 const roman = {
@@ -89,10 +93,11 @@ const roman = {
   minor: ["I", "♭II", "II", "III", "♯III", "IV", "♭V", "V", "VI", "♯VI", "VII", "♯VII"],
 };
 
-export function degreeName(c: Chord, key: Tonality): string {
+export function degreeName(c: Entry, key: Tonality): string {
   const scale = key.mode === "minor" ? "minor" : "major";
   const degree = roman[scale][pc(c.root - key.tonic)];
   const kind = family(c.quality);
+  if (c.quality === "note") return degree;
   if (c.quality === "5") return degree + "⁵";
   if (c.quality === "m7b5") return degree.toLowerCase() + "ø7";
   if (kind === "dim") return degree.toLowerCase() + (c.quality === "dim7" ? "°7" : "°");

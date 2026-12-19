@@ -47,6 +47,8 @@ export function DegreeDetail({ section, shift, onApply }: Props & { onApply: (ke
   const [manual, setManual] = useState(section.tonality);
   const automatic = useMemo(() => estimateKey(section.chords), [section.chords]);
   const key = manual ?? automatic;
+  const hasNotes = section.chords.some((c) => c.quality === "note");
+  const hasChords = section.chords.some((c) => c.quality !== "note");
   return (
     <div className="degree-detail">
       <label>
@@ -64,7 +66,9 @@ export function DegreeDetail({ section, shift, onApply }: Props & { onApply: (ke
       {!manual && (
         <p>
           {automatic?.mode === "open"
-            ? "Les power chords ne précisent pas le mode. La gamme majeure sert ici de repère."
+            ? hasNotes
+              ? "Le centre est estimé à partir des notes. Choisissez une tonalité si vous connaissez le mode."
+              : "Les power chords ne précisent pas le mode. La gamme majeure sert ici de repère."
             : "La tonalité est estimée pour cette section. Vous pouvez choisir une autre lecture."}
         </p>
       )}
@@ -83,7 +87,15 @@ export function DegreeDetail({ section, shift, onApply }: Props & { onApply: (ke
           </div>
         </>
       )}
-      <p>Les accords majeurs sont en majuscules, les mineurs en minuscules. Le ⁵ indique un power chord.</p>
+      {hasNotes && (
+        <p>
+          Pour les notes de basse, les chiffres romains indiquent la position dans la gamme
+          {key?.mode === "open" ? " majeure de référence" : ""}, quelle que soit l’octave.
+        </p>
+      )}
+      {hasChords && (
+        <p>Les accords majeurs sont en majuscules, les mineurs en minuscules. Le ⁵ indique un power chord.</p>
+      )}
       <button className="primary full" onClick={() => onApply(manual)}>
         <Icon name="check" />
         Appliquer

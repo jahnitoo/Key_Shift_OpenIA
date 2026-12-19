@@ -1,16 +1,16 @@
 {
   "name": "keyshift",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "KeyShift — capturer une progression d'accords à la guitare, au micro, et la transposer demi-ton par demi-ton",
+  "description": "KeyShift — capturer et transposer les accords de guitare et les lignes de basse",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "node tests/e2e/e2e.cjs && node tests/e2e/sessions.cjs"
+    "e2e": "node tests/e2e/e2e.cjs && node tests/e2e/sessions.cjs && node tests/e2e/bass.cjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "5.3.1",

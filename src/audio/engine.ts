@@ -1,18 +1,20 @@
 // Écoute du micro : micro → AudioWorklet (capture brute) → Web Worker (attaques, reconnaissance d'accord).
 // Repris de What The Freq (lui-même repris de Tune That Drum MF), sans AnalyserNode.
 import workletUrl from "./capture.worklet.ts?worker&url";
-import type { StrumAnalysis } from "../dsp/chroma";
+import type { Instrument } from "../theory/chords";
 import { appliedSettings, MicError, openMic, type AppliedSettings } from "./mic";
-import type { FromWorker, ToWorker } from "./protocol";
+import type { FromWorker, ToWorker, Recognition } from "./protocol";
 
 export interface EngineHandlers {
   onLevel: (db: number) => void;
   onFailure: () => void;
   onOnset: () => void;
-  onResult: (a: StrumAnalysis, ms: number) => void;
+  onResult: (a: Recognition) => void;
 }
 
 export class Engine {
+  private revision = 0;
+  constructor(private instrument: Instrument) {}
   private stopped = false;
   private stream: MediaStream | null = null;
   private worker: Worker | null = null;
@@ -60,10 +62,18 @@ export class Engine {
       worker.onmessage = (e: MessageEvent<FromWorker>) => {
         const m = e.data;
         if (m.type === "level") h.onLevel(m.db);
+        else if (m.revision !== this.revision) return;
         else if (m.type === "onset") h.onOnset();
-        else if (m.type === "result") h.onResult(m.analysis, m.ms);
+        else if (m.type === "result") h.onResult(m.analysis);
       };
-      const init: ToWorker = { type: "live", port: chan.port2, sampleRate: ctx.sampleRate, gateDb };
+      const init: ToWorker = {
+        type: "live",
+        port: chan.port2,
+        sampleRate: ctx.sampleRate,
+        gateDb,
+        instrument: this.instrument,
+        revision: this.revision,
+      };
       worker.postMessage(init, [chan.port2]);
     } catch (e) {
       this.stop();
@@ -75,8 +85,11 @@ export class Engine {
   setGate(gateDb: number) {
     this.worker?.postMessage({ type: "gate", gateDb } satisfies ToWorker);
   }
-  reset() {
-    this.worker?.postMessage({ type: "reset" } satisfies ToWorker);
+  reset(instrument = this.instrument) {
+    // Ignorer un résultat encore en transit de la prise précédente.
+    this.instrument = instrument;
+    this.revision++;
+    this.worker?.postMessage({ type: "reset", instrument, revision: this.revision } satisfies ToWorker);
   }
 
   stop(): void {

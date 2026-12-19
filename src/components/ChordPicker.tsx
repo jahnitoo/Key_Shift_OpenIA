@@ -1,48 +1,74 @@
 import { useState } from "react";
-import { chordName, NOTES, CAPTURE_QUALITIES, type Chord } from "../theory/chords";
+import { chordName, NOTES, CAPTURE_QUALITIES, type Entry } from "../theory/chords";
 import { Icon } from "./Icons";
 
 interface Props {
-  initial?: Chord;
+  initial?: Entry;
   index?: number;
   count: number;
-  onApply: (c: Chord, position: number) => void;
+  onApply: (c: Entry, position: number) => void;
   onDelete: () => void;
 }
 
 export function ChordPicker({ initial, index, count, onApply, onDelete }: Props) {
-  const [chord, setChord] = useState<Chord>(initial ?? { root: 0, quality: "" });
+  const [chord, setChord] = useState<Entry>(initial ?? { root: 0, quality: "" });
   const [position, setPosition] = useState(index ?? count);
   const editing = index !== undefined;
-  const legacy = chord.bass !== undefined || !CAPTURE_QUALITIES.some((q) => q === chord.quality);
-  const preview = chord.bass === chord.root ? { root: chord.root, quality: chord.quality } : chord;
+  const legacy =
+    chord.quality !== "note" && (chord.bass !== undefined || !CAPTURE_QUALITIES.some((q) => q === chord.quality));
+  const preview: Entry =
+    chord.quality !== "note" && chord.bass === chord.root ? { root: chord.root, quality: chord.quality } : chord;
   return (
     <div className="picker">
-      <h3>Fondamentale</h3>
-      <div className="note-grid" role="group" aria-label="Fondamentale">
+      <h3>{chord.quality === "note" ? "Note" : "Fondamentale"}</h3>
+      <div className="note-grid" role="group" aria-label={chord.quality === "note" ? "Note" : "Fondamentale"}>
         {NOTES.map((note, i) => (
           <button
             key={i}
             aria-pressed={chord.root === i}
-            onClick={() => setChord({ root: i, quality: legacy ? "" : chord.quality })}
+            onClick={() =>
+              setChord(
+                chord.quality === "note" ? { ...chord, root: i } : { root: i, quality: legacy ? "" : chord.quality },
+              )
+            }
           >
             {note}
           </button>
         ))}
       </div>
-      <h3>Type d’accord</h3>
-      <div className="quality-grid" role="group" aria-label="Type d’accord">
-        {CAPTURE_QUALITIES.map((q) => (
-          <button
-            key={q}
-            aria-pressed={!legacy && chord.quality === q}
-            onClick={() => setChord({ root: chord.root, quality: q })}
-          >
-            {q === "5" ? "Power (5)" : q === "m" ? "Mineur" : "Majeur"}
-          </button>
-        ))}
-      </div>
-      {legacy && <p>Ancien accord {chordName(chord)}. Choisissez un type pour le remplacer.</p>}
+      {chord.quality === "note" ? (
+        <>
+          <h3>Octave</h3>
+          <div className="note-grid octaves" role="group" aria-label="Octave">
+            {[0, 1, 2, 3, 4].map((octave) => (
+              <button
+                key={octave}
+                aria-pressed={chord.octave === octave}
+                onClick={() => setChord({ ...chord, octave })}
+              >
+                {octave}
+              </button>
+            ))}
+          </div>
+          <p>En standard, les cordes à vide donnent E1, A1, D2 et G2. La cinquième corde grave donne B0.</p>
+        </>
+      ) : (
+        <>
+          <h3>Type d’accord</h3>
+          <div className="quality-grid" role="group" aria-label="Type d’accord">
+            {CAPTURE_QUALITIES.map((q) => (
+              <button
+                key={q}
+                aria-pressed={!legacy && chord.quality === q}
+                onClick={() => setChord({ root: chord.root, quality: q })}
+              >
+                {q === "5" ? "Power (5)" : q === "m" ? "Mineur" : "Majeur"}
+              </button>
+            ))}
+          </div>
+          {legacy && <p>Ancien accord {chordName(chord)}. Choisissez un type pour le remplacer.</p>}
+        </>
+      )}
       {editing && (
         <div className="move">
           <button

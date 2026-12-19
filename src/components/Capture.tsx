@@ -2,32 +2,40 @@ import { useState } from "react";
 import { isBluetooth } from "../audio/mic";
 import type { Microphone } from "../audio/useMicrophone";
 import { MIC_HELP } from "../lib/micHelp";
-import type { Prefs } from "../lib/prefs";
-import { chordName, type Chord } from "../theory/chords";
+import { tuningFor, type Prefs } from "../lib/prefs";
+import { chordName, type Entry, type Instrument } from "../theory/chords";
 import { Icon } from "./Icons";
 
 type CaptureProps = {
   mic: Microphone;
   prefs: Prefs;
-  onManual: (chord?: Chord) => void;
-  onAdd: (chord: Chord) => void;
+  onInstrument: (instrument: Instrument) => void;
+  onManual: (chord?: Entry) => void;
+  onAdd: (chord: Entry) => void;
 };
 
-function Reading({ mic, onManual, onAdd }: CaptureProps) {
+function Reading({ mic, prefs, onManual, onAdd }: CaptureProps) {
+  const bass = prefs.instrument === "bass";
   const [selected, setSelected] = useState(0);
   const proposal = mic.proposal;
   const chord = proposal?.chords[selected];
   const name = chord && chordName(chord);
   const message =
     mic.state === "off"
-      ? "Majeur, mineur ou power chord"
+      ? bass
+        ? "Une note à la fois, avec son octave"
+        : "Majeur, mineur ou power chord"
       : mic.state === "starting"
         ? "Autorisez l’accès au micro…"
         : mic.pending
           ? "Analyse en cours…"
           : mic.unknown
-            ? "Accord incertain. Rejouez-le ou saisissez-le."
-            : "Grattez un accord et laissez-le sonner.";
+            ? bass
+              ? "Note incertaine. Rejouez-la ou saisissez-la."
+              : "Accord incertain. Rejouez-le ou saisissez-le."
+            : bass
+              ? "Jouez une note et laissez-la sonner."
+              : "Grattez un accord et laissez-le sonner.";
   return (
     <>
       <div className="readout">
@@ -53,13 +61,14 @@ function Reading({ mic, onManual, onAdd }: CaptureProps) {
           </>
         ) : (
           <div role="status" className="prompt">
+            {tuningFor(prefs) === -1 && "Eb · "}
             {message}
           </div>
         )}
       </div>
       <div className="transport">
         {proposal ? (
-          <button className="pill" onClick={mic.clear}>
+          <button className="pill" onClick={() => mic.clear()}>
             <Icon name="reset" />
             {mic.state === "on" ? "Rejouer" : "Écarter"}
           </button>
@@ -92,10 +101,8 @@ export function Capture(props: CaptureProps) {
             <Icon name={off ? "mic" : "stop"} size={18} />
             {off ? "Activer le micro" : on ? "Couper le micro" : "Annuler"}
           </button>
-          <span className={"mic-state " + (on ? "on" : "")}>
-            <span className="led" />
-            <span className="mic-label">{off ? "Micro coupé" : on ? "Micro actif" : "Ouverture…"}</span>
-            {prefs.tuning === -1 && "Eb"}
+          <span className="mic-label" role="status">
+            {off ? "Micro coupé" : on ? "Micro actif" : "Ouverture…"}
           </span>
           <div
             className="meter"
@@ -109,6 +116,14 @@ export function Capture(props: CaptureProps) {
               <div style={{ width: level * 100 + "%" }} />
             </div>
             <i style={{ left: (prefs.gateDb + 80) / 0.8 + "%" }} />
+          </div>
+          <div className="instruments" role="group" aria-label="Instrument">
+            <button aria-pressed={prefs.instrument === "guitar"} onClick={() => props.onInstrument("guitar")}>
+              Guitare
+            </button>
+            <button aria-pressed={prefs.instrument === "bass"} onClick={() => props.onInstrument("bass")}>
+              Basse
+            </button>
           </div>
         </div>
         <Reading key={mic.proposal ? "proposed" : "idle"} {...props} />

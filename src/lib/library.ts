@@ -1,5 +1,5 @@
 import { isKey, type Key } from "../theory/degrees";
-import { isChord, type Chord } from "../theory/chords";
+import { isEntry, type Entry } from "../theory/chords";
 
 export const STORAGE_KEY = "keyshift-openia.library.v2";
 const PREVIOUS_KEY = "keyshift-openia.library.v1";
@@ -7,7 +7,7 @@ export const LIMIT = 12;
 
 export interface Section {
   name: string;
-  chords: Chord[];
+  chords: Entry[];
   tonality?: Key;
 }
 export interface Draft {
@@ -43,7 +43,7 @@ function readDraft(raw: unknown): Draft | null {
   if (!Array.isArray(source) || source.length === 0) return null;
   const sections: Section[] = [];
   for (const s of source) {
-    if (!s || !Array.isArray(s.chords) || !s.chords.every(isChord)) return null;
+    if (!s || !Array.isArray(s.chords) || !s.chords.every(isEntry)) return null;
     const label = typeof s.name === "string" ? s.name.trim().slice(0, 60) : "";
     const section: Section = { name: label || "Section " + (sections.length + 1), chords: s.chords };
     if (isKey(s.tonality)) section.tonality = s.tonality;
@@ -94,7 +94,7 @@ export function saveLibrary(library: Library): boolean {
 export function updateSection(draft: Draft, patch: Partial<Section>, index = draft.active): Draft {
   return { ...draft, sections: draft.sections.map((s, i) => (i === index ? { ...s, ...patch } : s)) };
 }
-export function addSection(draft: Draft, name: string, chords: Chord[] = []): Draft {
+export function addSection(draft: Draft, name: string, chords: Entry[] = []): Draft {
   if (!name.trim()) return draft;
   return {
     ...draft,

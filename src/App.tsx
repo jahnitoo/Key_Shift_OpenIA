@@ -19,12 +19,12 @@ import {
   type Draft,
   type Library,
 } from "./lib/library";
-import { loadPrefs, savePrefs } from "./lib/prefs";
-import { moveChord, type Chord } from "./theory/chords";
+import { loadPrefs, savePrefs, type Prefs } from "./lib/prefs";
+import { moveChord, type Entry } from "./theory/chords";
 
 type View =
   | { kind: "library" | "settings" | "save" | "new-section" | "section" | "copy" | "overview" | "degrees" }
-  | { kind: "picker"; initial?: Chord; index?: number };
+  | { kind: "picker"; initial?: Entry; index?: number };
 
 function Sheet({
   title,
@@ -80,6 +80,13 @@ export function App() {
   const section = draft.sections[draft.active];
   const { chords } = section;
   const dirty = hasEdits(library);
+  const bass = prefs.instrument === "bass";
+  const pickingNote = view?.kind === "picker" && (view.initial ? view.initial.quality === "note" : bass);
+  function changePrefs(patch: Partial<Prefs>) {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    savePrefs(next);
+  }
 
   useEffect(() => {
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
@@ -102,7 +109,7 @@ export function App() {
     setStorageError(!saveLibrary(next));
   }
   const edit = (patch: Partial<Draft>) => store({ ...library, draft: { ...draft, ...patch } });
-  function setChords(next: Chord[]) {
+  function setChords(next: Entry[]) {
     edit(updateSection(draft, next.length ? { chords: next } : { chords: [], tonality: undefined }));
   }
   function apply(next: Draft) {
@@ -117,7 +124,7 @@ export function App() {
     store({ saved, draft: snapshot(next) });
     if (view) close();
   }
-  function add(c: Chord) {
+  function add(c: Entry) {
     setChords([...chords, c]);
     mic.clear();
   }
@@ -151,7 +158,17 @@ export function App() {
         </button>
       </header>
 
-      <Capture mic={mic} prefs={prefs} onAdd={add} onManual={(initial) => open({ kind: "picker", initial })} />
+      <Capture
+        mic={mic}
+        prefs={prefs}
+        onInstrument={(instrument) => {
+          if (prefs.instrument === instrument) return;
+          mic.clear(instrument);
+          changePrefs({ instrument });
+        }}
+        onAdd={add}
+        onManual={(initial) => open({ kind: "picker", initial })}
+      />
       {storageError && (
         <div role="alert" className="warning">
           Stockage local indisponible. Vos changements restent en mémoire uniquement jusqu’à la fermeture de cette page.
@@ -159,6 +176,7 @@ export function App() {
       )}
       <Progression
         draft={draft}
+        bass={bass}
         dirty={dirty || storageError}
         onEdit={(index) => open({ kind: "picker", initial: chords[index], index })}
         onShift={(shift) => edit({ shift: clampShift(shift) })}
@@ -171,8 +189,7 @@ export function App() {
         onDegrees={() => open({ kind: "degrees" })}
         onOverview={() => open({ kind: "overview" })}
         onClear={() => {
-          if (!window.confirm("Vider « " + section.name + " » ? Tous les accords de cette section seront retirés."))
-            return;
+          if (!window.confirm("Vider « " + section.name + " » ? Tout son contenu sera retiré.")) return;
           setChords([]);
           mic.clear();
         }}
@@ -188,7 +205,14 @@ export function App() {
         </Sheet>
       )}
       {view?.kind === "copy" && (
-        <Sheet title="Copier des accords" close={close}>
+        <Sheet
+          title={
+            draft.sections.some((s) => s.chords.some((c) => c.quality === "note"))
+              ? "Copier la sélection"
+              : "Copier des accords"
+          }
+          close={close}
+        >
           <CopySelection draft={draft} onApply={apply} />
         </Sheet>
       )}
@@ -208,11 +232,17 @@ export function App() {
       )}
       {view?.kind === "picker" && (
         <Sheet
-          title={view.index === undefined ? "Ajouter un accord" : "Modifier l’accord " + (view.index + 1)}
+          title={
+            view.index === undefined
+              ? pickingNote
+                ? "Ajouter une note"
+                : "Ajouter un accord"
+              : (pickingNote ? "Modifier la note " : "Modifier l’accord ") + (view.index + 1)
+          }
           close={close}
         >
           <ChordPicker
-            initial={view.initial}
+            initial={view.initial ?? (pickingNote ? { root: 4, quality: "note", octave: 1 } : undefined)}
             index={view.index}
             count={chords.length}
             onApply={(c, position) => {
@@ -305,15 +335,7 @@ export function App() {
 
       {view?.kind === "settings" && (
         <Sheet title="Réglages" close={close}>
-          <Settings
-            mic={mic}
-            prefs={prefs}
-            change={(patch) => {
-              const next = { ...prefs, ...patch };
-              setPrefs(next);
-              savePrefs(next);
-            }}
-          />
+          <Settings mic={mic} prefs={prefs} change={changePrefs} />
           <small className="build">
             KeyShift v{__APP_VERSION__} · {__BUILD_DATE__} · {__COMMIT__}
           </small>

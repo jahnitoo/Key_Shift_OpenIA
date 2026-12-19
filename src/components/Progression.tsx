@@ -9,6 +9,7 @@ const unit = (n: number) => (Math.abs(n) > 1 ? "demi-tons" : "demi-ton");
 
 interface Props {
   draft: Draft;
+  bass: boolean;
   onEdit: (i: number) => void;
   onShift: (shift: number) => void;
   onSave: () => void;
@@ -24,6 +25,7 @@ interface Props {
 
 export function Progression({
   draft,
+  bass,
   onEdit,
   onShift,
   onSave,
@@ -95,7 +97,7 @@ export function Progression({
                 className="pair"
                 key={i}
                 onClick={() => onEdit(i)}
-                aria-label={`Accord ${i + 1}, ${original} vers ${moved}. Modifier`}
+                aria-label={`${c.quality === "note" ? "Note" : "Accord"} ${i + 1}, ${original} vers ${moved}. Modifier`}
               >
                 <span data-testid="original">{original}</span>
                 <span data-testid="transposed">{moved}</span>
@@ -119,9 +121,9 @@ export function Progression({
             <Icon name="remove" size={17} />
             Vider
           </button>
-          <button className="text-button" onClick={onAdd} aria-label="Ajouter un accord">
+          <button className="text-button" onClick={onAdd} aria-label={bass ? "Ajouter une note" : "Ajouter un accord"}>
             <Icon name="plus" size={18} />
-            Accord
+            {bass ? "Note" : "Accord"}
           </button>
         </div>
       </section>

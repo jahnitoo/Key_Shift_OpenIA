@@ -1,41 +1,56 @@
-// Web Worker d'analyse : reçoit le flux brut du micro (paquets de 1024 échantillons de l'AudioWorklet),
-// détecte les coups de médiator et reconnaît l'accord de chaque coup. Le thread de l'interface n'est jamais
-// sur le chemin des échantillons (pattern Tune That Drum / What The Freq).
+// Le flux reste dans le worker, même quand on change d’instrument en cours d’écoute.
+import { BassDetector } from "../dsp/bass";
 import { analyzeStrum } from "../dsp/chroma";
 import { StrumDetector } from "../dsp/strum";
-import type { FromWorker, ToWorker } from "./protocol";
+import type { Instrument } from "../theory/chords";
+import type { FromWorker, ToWorker, Recognition } from "./protocol";
 
-let detector: StrumDetector | null = null;
+let detector: StrumDetector | BassDetector;
 let lastLevel = 0;
 let locked = false;
+let revision = 0;
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
+
+function create(instrument: Instrument, rate: number, gate: number) {
+  return instrument === "bass" ? new BassDetector(rate, gate) : new StrumDetector(rate, gate);
+}
+
+function result(analysis: Recognition) {
+  locked = analysis.recognized;
+  post({ type: "result", analysis, revision });
+}
+
+function receive(p: MessageEvent<Float32Array>) {
+  // Continuer à suivre le niveau et la fin d’une note pendant la validation.
+  for (const ev of detector.push(p.data)) {
+    if (locked) continue;
+    if (ev.type === "onset") post({ type: "onset", revision });
+    else if (ev.type === "pitch")
+      result({
+        recognized: !!ev.note,
+        candidates: ev.note ? [{ chord: ev.note }] : [],
+        confidence: ev.confidence,
+      });
+    else result(analyzeStrum(ev.samples, detector.sampleRate, detector.gateDb));
+  }
+  const now = performance.now();
+  if (now - lastLevel > 50) {
+    lastLevel = now;
+    post({ type: "level", db: detector.levelDb });
+  }
+}
 
 self.onmessage = (e: MessageEvent<ToWorker>) => {
   const m = e.data;
   if (m.type === "live") {
-    const d = new StrumDetector(m.sampleRate, m.gateDb);
-    detector = d;
-    m.port.onmessage = (p: MessageEvent<Float32Array>) => {
-      for (const ev of d.push(p.data)) {
-        if (locked) continue;
-        if (ev.type === "onset") post({ type: "onset" });
-        else {
-          const t0 = performance.now();
-          const analysis = analyzeStrum(ev.samples, d.sampleRate, d.gateDb);
-          locked = analysis.recognized;
-          post({ type: "result", analysis, ms: Math.round(performance.now() - t0) });
-        }
-      }
-      // Vumètre : une valeur toutes les ~50 ms suffit.
-      const now = performance.now();
-      if (now - lastLevel > 50) {
-        lastLevel = now;
-        post({ type: "level", db: d.levelDb });
-      }
-    };
-  } else if (m.type === "gate" && detector) detector.gateDb = m.gateDb;
-  else if (m.type === "reset") {
+    detector = create(m.instrument, m.sampleRate, m.gateDb);
+    revision = m.revision;
+    m.port.onmessage = receive;
+  } else if (m.type === "gate") detector.gateDb = m.gateDb;
+  else {
     locked = false;
-    detector?.reset();
+    revision = m.revision;
+    if (detector instanceof BassDetector === (m.instrument === "bass")) detector.reset();
+    else detector = create(m.instrument, detector.sampleRate, detector.gateDb);
   }
 };
